@@ -990,11 +990,12 @@ async function init() {
 
   // 取证便利参数（与室内层开关无关）：
   //   ?scfloor=f7        直达指定楼层
-  //   ?scview=atrium     中庭平视机位，用于查看连桥 / 采光顶 / 电梯井 / 飞天梯
+  //   ?scview=atrium     在已验证的总览机位上拉近看中庭（连桥 / 采光顶 / 电梯井 / 飞天梯）
   const scView = scParams.get('scview');
   if (scView === 'atrium') {
-    camera.position.set(9, 16, 33);
-    orbit.target.set(9, 15, 15);
+    // 不写死坐标：自定义机位容易正好落在某层楼板平面上，只看到楼板剖面。
+    // 从 frameAll() 已验证的机位向目标插值拉近，视角一定有效。
+    camera.position.lerp(orbit.target, 0.42);
     orbit.update();
   } else {
     const scFloor = scParams.get('scfloor');
