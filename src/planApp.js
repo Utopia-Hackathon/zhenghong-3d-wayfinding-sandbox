@@ -33,7 +33,6 @@ import { addPlanEscalators } from './planEscalators.js';
 import { addPlanEntrance } from './planEntrance.js';
 import { addPlanLifts } from './planLifts.js';
 import { createPlanLiftRide } from './planLiftRide.js';
-import { attachInteriorExtension } from './showcase/interiorAttach.js';
 
 const canvas = document.getElementById('scene');
 canvas.tabIndex = 0;
@@ -977,6 +976,9 @@ async function init() {
   const scParams = new URLSearchParams(window.location.search);
   const scInterior = scParams.get('scinterior');
   if (scInterior === '1' || scInterior === 'all') {
+    // 355KB 室内几何按需加载：默认态连下载与解析都不做，主 bundle 不含它，
+    // 也避免单文件构建把大模块塞进入口 chunk。
+    const { attachInteriorExtension } = await import('./showcase/interiorAttach.js');
     interior = attachInteriorExtension({
       scene, model,
       includeB1: scInterior === 'all',
