@@ -1,6 +1,6 @@
 # 正弘城3D导览推演沙盘
 
-![build](https://github.com/Utopia-Hackathon/Unknow/actions/workflows/check.yml/badge.svg)
+![build](https://github.com/Utopia-Hackathon/zhenghong-3d-wayfinding-sandbox/actions/workflows/check.yml/badge.svg)
 ![tech](https://img.shields.io/badge/stack-Vite%20%2B%20Three.js-646cff)
 ![node](https://img.shields.io/badge/node-22.x-339933)
 ![license](https://img.shields.io/badge/scope-竞赛作品-blue)
@@ -23,8 +23,8 @@
 ## 一、快速开始
 
 ```sh
-git clone https://github.com/Utopia-Hackathon/Unknow.git
-cd Unknow
+git clone https://github.com/Utopia-Hackathon/zhenghong-3d-wayfinding-sandbox.git
+cd zhenghong-3d-wayfinding-sandbox
 npm install
 npm run dev        # 本地开发，默认 http://localhost:5173
 ```
