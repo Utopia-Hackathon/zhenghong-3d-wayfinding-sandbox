@@ -33,6 +33,7 @@ import { addPlanEscalators } from './planEscalators.js';
 import { addPlanEntrance } from './planEntrance.js';
 import { addPlanLifts } from './planLifts.js';
 import { createPlanLiftRide } from './planLiftRide.js';
+import { attachInteriorExtension } from './showcase/interiorAttach.js';
 
 const canvas = document.getElementById('scene');
 canvas.tabIndex = 0;
@@ -311,6 +312,8 @@ function setFloor(floorId, { fromButton = true, preservePose = false } = {}) {
   const name = floorId === 'all' ? '全部楼层' : floorId.toUpperCase();
   if (fromButton) setMessage(`已切到 <strong>${name}</strong>${viewMode === 'firstPerson' ? '（第一人称，WASD 走动）' : ''}`);
 }
+
+let interior = null;   // 室内空间可选扩展层句柄；默认 null（不加载）
 
 function highlightFloorButton(floorId) {
   if (!ui.floorBar) return;
@@ -967,6 +970,16 @@ async function init() {
   });
   bindLiftFloors();
   bindUI();
+
+  // 室内空间可选扩展层：默认关闭，不改变作品交付范围。
+  // ?scinterior=1 → 1F–8F 空间构件；?scinterior=all → 再加 B1 食光里与地铁进场动线。
+  // 自带楼层联动与 detach()，不改 setFloor / 数据文件 / 导航节点 / 渲染循环。
+  const scInterior = new URLSearchParams(window.location.search).get('scinterior');
+  if (scInterior === '1' || scInterior === 'all') {
+    interior = attachInteriorExtension({ scene, includeB1: scInterior === 'all' });
+    interior.setFloor(currentFloor);
+  }
+
   frameAll();
   if (ui.badge) {
     const units = plans.reduce((s, p) => s + p.plan.blocks.filter((b) => b.kind === 'unit').length, 0);
