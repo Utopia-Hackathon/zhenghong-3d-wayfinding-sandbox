@@ -34,6 +34,7 @@ import { addPlanEscalators } from './planEscalators.js';
 import { addPlanEntrance } from './planEntrance.js';
 import { addPlanLifts } from './planLifts.js';
 import { createPlanLiftRide } from './planLiftRide.js';
+import { attachInteriorExtension } from './showcase/interiorAttach.js';
 import { buildCrowdMatchingGeometry } from './crowdMatchingGeometry.js';
 import { createCrowdMatchingPanel } from './crowdMatchingPanel.js';
 
@@ -318,6 +319,8 @@ function setFloor(floorId, { fromButton = true, preservePose = false } = {}) {
   if (fromButton) setMessage(`已切到 <strong>${name}</strong>${viewMode === 'firstPerson' ? '（第一人称，WASD 走动）' : ''}`);
   showcase?.setFloor(floorId);   // 呈现层细节按楼层显隐，避免跨层悬空
 }
+
+let interior = null;   // 室内空间可选扩展层句柄；默认 null（不加载）
 
 function highlightFloorButton(floorId) {
   if (!ui.floorBar) return;
@@ -985,7 +988,43 @@ async function init() {
   });
   bindLiftFloors();
   bindUI();
+
+  // 室内空间可选扩展层：默认关闭，不改变作品交付范围。
+  // ?scinterior=1 → 1F–8F 空间构件；?scinterior=all → 再加 B1 食光里与地铁进场动线。
+  // 自带楼层联动与 detach()，不改 setFloor / 数据文件 / 导航节点 / 渲染循环。
+  // 复用上方呈现层已声明的 scParams（两层共用同一个 URL 参数对象）。
+  const scInterior = scParams.get('scinterior');
+  if (scInterior === '1' || scInterior === 'all') {
+    // 静态 import：build-single-file.mjs 用 rolldown 二次压成 IIFE 时，
+    // 动态 import 的 chunk 会因 import.meta 被替换而加载失败，离线单文件里
+    // 室内开关会静默失效。默认态不创建任何对象，开销仍接近零。
+    interior = attachInteriorExtension({
+      scene, model,
+      includeB1: scInterior === 'all',
+      xray: scParams.get('scxray') === '1',
+    });
+    interior.setFloor(currentFloor);
+    window.__interior = interior;   // 只读验收钩子（stats / setFloor / detach），正式版可删
+  }
+
   frameAll();
+
+  // 取证便利参数（与室内层开关无关）：
+  //   ?scfloor=f7        直达指定楼层
+  //   ?scview=atrium     在已验证的总览机位上拉近看中庭（连桥 / 采光顶 / 电梯井 / 飞天梯）
+  const scView = scParams.get('scview');
+  if (scView === 'atrium') {
+    // 不写死坐标：自定义机位容易正好落在某层楼板平面上，只看到楼板剖面。
+    // 从 frameAll() 已验证的机位向目标插值拉近，视角一定有效。
+    camera.position.lerp(orbit.target, 0.42);
+    orbit.update();
+  } else {
+    const scFloor = scParams.get('scfloor');
+    if (scFloor) setTimeout(() => {
+      document.querySelector(`[data-floor="${scFloor}"]`)?.click();
+    }, 80);
+  }
+
   if (ui.badge) {
     const units = plans.reduce((s, p) => s + p.plan.blocks.filter((b) => b.kind === 'unit').length, 0);
     const towers = model.towers?.length ? ` · ${model.towers.length} 塔楼（体量示意）` : '';
