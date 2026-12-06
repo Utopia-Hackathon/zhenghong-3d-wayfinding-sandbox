@@ -29,14 +29,18 @@ import { canWalkSegment } from './planWalking.js';
 import { matchStoreToBlock, planShopBlocks } from './planNavigation.js';
 import navigation from '../data/plans/NAVIGATION.json';
 import { applyVisualUpgrade } from './visualUpgrade.js';
+import { attachShowcase } from './showcase/attach.js';
 import { addPlanEscalators } from './planEscalators.js';
 import { addPlanEntrance } from './planEntrance.js';
 import { addPlanLifts } from './planLifts.js';
 import { createPlanLiftRide } from './planLiftRide.js';
 import { attachInteriorExtension } from './showcase/interiorAttach.js';
+import { buildCrowdMatchingGeometry } from './crowdMatchingGeometry.js';
+import { createCrowdMatchingPanel } from './crowdMatchingPanel.js';
 
 const canvas = document.getElementById('scene');
 canvas.tabIndex = 0;
+let showcase = null;   // 全方位模型呈现层句柄；null = 原始观感
 const ui = {
   floorBar: document.getElementById('floor-bar'),
   viewBtn: document.getElementById('view-btn'),
@@ -61,6 +65,7 @@ const ui = {
   recenterBtn: document.getElementById('recenter-btn'),
   cutBtn: document.getElementById('cut-btn'),
   visBtn: document.getElementById('vis-btn'),
+  crowdBtn: document.getElementById('f8-crowd-btn'),
 };
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -95,6 +100,7 @@ let searchableStores = [];
 let selectedStore = null;
 let loadSource = 'mock';
 let dashboard = null;
+let crowdMatching = null;
 let guide = null;
 let liftRide = null;
 let namesByFloor = {};
@@ -311,6 +317,7 @@ function setFloor(floorId, { fromButton = true, preservePose = false } = {}) {
   }
   const name = floorId === 'all' ? '全部楼层' : floorId.toUpperCase();
   if (fromButton) setMessage(`已切到 <strong>${name}</strong>${viewMode === 'firstPerson' ? '（第一人称，WASD 走动）' : ''}`);
+  showcase?.setFloor(floorId);   // 呈现层细节按楼层显隐，避免跨层悬空
 }
 
 let interior = null;   // 室内空间可选扩展层句柄；默认 null（不加载）
@@ -910,6 +917,17 @@ async function init() {
     catch (err) { console.warn('[visualUpgrade] 升级未完全应用：', err); }
   }
 
+  // 全方位模型呈现层（默认全覆盖）：PBR 材质、环境反射、渐变天空与雾、
+  // 程序化细节几何、昼夜双模式。不改几何布局、不改 plan.json / stores.json、
+  // 不接管渲染循环，导览 / 看板 / 搜索 / 第一人称 / 电梯等全部保持原样。
+  // ?sc0=1 仅供 A/B 与验收取证回退原始观感；?scnight=1 夜景。
+  const scParams = new URLSearchParams(window.location.search);
+  if (!scParams.has('sc0')) {
+    showcase = attachShowcase({ scene, renderer, camera, model, plans, align });
+    showcase.setFloor(currentFloor);
+    if (scParams.get('scnight') === '1') showcase.setMode('night');
+  }
+
   // 点位表：看板与搜索共用。缺失时 loadStores 回退占位数据并把 source 带出来，
   // 界面按 source 提示，不把示意值说成实测（A09/A10 口径）。
   const loaded = await loadStores();
@@ -974,7 +992,7 @@ async function init() {
   // 室内空间可选扩展层：默认关闭，不改变作品交付范围。
   // ?scinterior=1 → 1F–8F 空间构件；?scinterior=all → 再加 B1 食光里与地铁进场动线。
   // 自带楼层联动与 detach()，不改 setFloor / 数据文件 / 导航节点 / 渲染循环。
-  const scParams = new URLSearchParams(window.location.search);
+  // 复用上方呈现层已声明的 scParams（两层共用同一个 URL 参数对象）。
   const scInterior = scParams.get('scinterior');
   if (scInterior === '1' || scInterior === 'all') {
     // 静态 import：build-single-file.mjs 用 rolldown 二次压成 IIFE 时，
@@ -1040,14 +1058,102 @@ async function init() {
     updateTransferHint(dt, animating);
     if (!animating) updateMovement(dt);
     syncLiftFloors();
+    crowdMatching?.update(dt);
     if (viewMode === 'orbit' && !animating) orbit.update();
     renderer.render(scene, camera);
     requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
 
+  // Cross-floor matching is an optional presentation layer. Build it only
+  // after the core scene has started so a missing route or optional-module
+  // error can never block flight, walking, lifts, search, or the dashboard.
+  function disableCrowdMatching(reason) {
+    if (!ui.crowdBtn) return;
+    ui.crowdBtn.disabled = true;
+    ui.crowdBtn.dataset.state = 'unavailable';
+    ui.crowdBtn.title = reason;
+    window.__crowdMatchingError = reason;
+  }
+
+  function setupCrowdMatching() {
+    if (!ui.crowdBtn || crowdMatching) return;
+    try {
+      // Entrances, plan doors, and vertical transport come from the same
+      // walkability graph as manual navigation.
+      const crowdGeometry = buildCrowdMatchingGeometry(model, plans, align, navigation);
+      if (!crowdGeometry) {
+        disableCrowdMatching('跨层找店模型没有可用的公共路线');
+        return;
+      }
+      const frameCrowd = () => {
+        if (guide?.isAnimating()) stopGuide();
+        if (viewMode === 'flight') exitFlight();
+        if (viewMode === 'firstPerson') setViewMode('orbit');
+        setFloor('all');
+        ensureInteriorView();
+        frameAll();
+      };
+      crowdMatching = createCrowdMatchingPanel({
+        root: document.getElementById('f8-crowd-panel'),
+        button: ui.crowdBtn,
+        model,
+        geometry: crowdGeometry,
+        frame: frameCrowd,
+      });
+      ui.crowdBtn.addEventListener('click', () => {
+        const open = !crowdMatching.isOpen();
+        if (open) {
+          dashboard?.close?.();
+          frameCrowd();
+        }
+        crowdMatching.setOpen(open);
+        if (open) {
+          setMessage('<strong>预算 × 时间餐饮匹配</strong><br/>'
+            + '<span class="dim">同一批顾客从 1F 入口出发，分别用经验选择与预算/总耗时匹配重放。</span>');
+        }
+      });
+      ui.crowdBtn.disabled = false;
+      ui.crowdBtn.dataset.state = 'ready';
+      ui.crowdBtn.title = '打开跨层预算 × 时间餐饮匹配演示';
+      window.__crowdMatching = crowdMatching;
+      window.__f8Crowd = crowdMatching;
+      window.__crowdMatchingError = null;
+    } catch (err) {
+      console.warn('[crowdMatching] 可选找店模块未启用：', err);
+      disableCrowdMatching(`找店演示暂不可用：${err?.message || err}`);
+    }
+  }
+
+  function scheduleCrowdMatching() {
+    if (!ui.crowdBtn) return;
+    if (params.get('crowd') === '0') {
+      disableCrowdMatching('已通过 ?crowd=0 关闭找店演示');
+      return;
+    }
+    ui.crowdBtn.disabled = true;
+    ui.crowdBtn.dataset.state = 'loading';
+    ui.crowdBtn.title = '正在准备跨层找店演示';
+    const start = () => {
+      try {
+        setupCrowdMatching();
+      } catch (err) {
+        console.warn('[crowdMatching] 调度失败：', err);
+        disableCrowdMatching(`找店演示调度失败：${err?.message || err}`);
+      }
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(start, { timeout: 2500 });
+    } else {
+      window.setTimeout(start, 0);
+    }
+  }
+  scheduleCrowdMatching();
+
   window.__scene3d = { model, scene, camera, setFloor, setViewMode, planToWorld, floorBaseY };
   window.__guide = guide;
+  window.__crowdMatching = crowdMatching;
+  window.__f8Crowd = crowdMatching;
   window.__liftRide = { getStatus: () => liftRide?.status(currentFloor) ?? null };
   window.__manualTour = {
     getStatus: () => syncManualTourStatus(),

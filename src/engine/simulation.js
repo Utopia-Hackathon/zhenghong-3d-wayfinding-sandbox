@@ -1,8 +1,9 @@
 import { getMetrics } from './metrics.js';
 
-export function createSimulation({ tables: tableSpecs, arrivals, recallDelay }, policy = 'matching') {
+export function createSimulation({ tables: tableSpecs, arrivals: initialArrivals, recallDelay }, policy = 'matching') {
   let time = 0;
   let nextArrival = 0;
+  const arrivals = [...initialArrivals];
   const events = [];
   const entered = new Set();
   const waiting = new Map();
@@ -67,13 +68,19 @@ export function createSimulation({ tables: tableSpecs, arrivals, recallDelay }, 
     }
   }
 
+  function waitingForStore(storeId) {
+    return [...waiting.values()].filter((person) => !person.away && person.storeId === storeId);
+  }
+
+  function matchingIndex(queue, seats) {
+    return policy === 'fifo' ? (queue[0]?.partySize <= seats ? 0 : -1)
+      : queue.findIndex((person) => person.partySize <= seats);
+  }
+
   function seatNext(table) {
     while (!table.busy) {
-      const queue = [...waiting.values()].filter((person) => !person.away && person.storeId === table.storeId);
-      if (!queue.length) return;
-      const index = policy === 'fifo'
-        ? (queue[0].partySize <= table.seats ? 0 : -1)
-        : queue.findIndex((person) => person.partySize <= table.seats);
+      const queue = waitingForStore(table.storeId);
+      const index = matchingIndex(queue, table.seats);
       if (index < 0) return;
 
       for (const person of queue.slice(0, index)) {
@@ -125,6 +132,52 @@ export function createSimulation({ tables: tableSpecs, arrivals, recallDelay }, 
     return true;
   }
 
+  // Crowd decisions happen before reaching a restaurant. Insert the agreed
+  // arrival into the same queue of future events as preassigned arrivals.
+  function scheduleArrival(person) {
+    if (!Number.isFinite(person.t) || person.t < time) {
+      throw new RangeError('到店时间需要是当前或将来的有限分钟数');
+    }
+    let index = arrivals.length;
+    while (index > nextArrival && arrivals[index - 1].t > person.t) index -= 1;
+    arrivals.splice(index, 0, person);
+  }
+
+  function queueSnapshot(storeId, partySize, arrivalTime = time) {
+    const queue = waitingForStore(storeId);
+    let projected = [...queue];
+    const tableTimes = byCapacity.filter((table) => table.storeId === storeId).map((table) => ({
+      seats: table.seats,
+      availableAt: table.busy?.end ?? time,
+    }));
+    const compatible = tableTimes.some((table) => table.seats >= partySize);
+    if (!compatible) return { queueLength: queue.length, estimatedWait: null };
+
+    // Replay today's waiting groups into released tables, with no prediction
+    // of later arrivals or recalls. Ties use the live engine's table order.
+    const candidate = { partySize, dineMinutes: 0, expiresAt: Infinity };
+    let t = time;
+    for (;;) {
+      projected = projected.filter((person) => person.expiresAt > t);
+      if (t === arrivalTime) projected.push(candidate);
+      for (const table of tableTimes) {
+        if (table.availableAt > t) continue;
+        const index = matchingIndex(projected, table.seats);
+        if (index < 0) continue;
+        const [person] = projected.splice(index, 1);
+        if (person === candidate) return { queueLength: queue.length, estimatedWait: t - arrivalTime };
+        table.availableAt = t + person.dineMinutes;
+      }
+      const next = Math.min(
+        arrivalTime > t ? arrivalTime : Infinity,
+        ...tableTimes.map((table) => table.availableAt > t ? table.availableAt : Infinity),
+        ...projected.map((person) => person.expiresAt),
+      );
+      if (!Number.isFinite(next)) return { queueLength: queue.length, estimatedWait: null };
+      t = next;
+    }
+  }
+
   for (const table of tables) {
     if (table.availableAt > 0) occupy(table, table.availableAt);
   }
@@ -136,6 +189,8 @@ export function createSimulation({ tables: tableSpecs, arrivals, recallDelay }, 
     get time() { return time; },
     advanceTo,
     releaseTable,
+    scheduleArrival,
+    queueSnapshot,
     getMetrics: (windowMinutes) => getMetrics(events, tables, time, windowMinutes),
   };
 }
