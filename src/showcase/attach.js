@@ -79,19 +79,16 @@ export function attachShowcase({ scene, renderer, camera, model, plans, align, o
   const M = buildMaterials(renderer);
   const savedMats = upgradeHost(model, M);
 
-  // ② 环境反射：只给需要反射的材质挂 IBL，不设 scene.environment。
-  //    全局环境贴图会让场景中每一个 MeshStandardMaterial 的 shader 都多一套
-  //    环境采样，大面积楼板 / 店铺 / 地面并不需要，却是软件渲染与嵌入式
-  //    浏览器里最贵的一笔开销。精准挂载后玻璃与金属质感不变、帧率回到基线附近。
+  // ② 全局 IBL：金属幕墙 / 玻璃反射与楼板的环境漫射都依赖它，
+  //    是整套 PBR 明暗关系的基准，不能只给部分材质挂 envMap（会让塔楼过亮、
+  //    屋面与场地发黑）。强度压到 0.72，避免金属面被洗白。
+  //    性能大头是透射 pass 与点光，已分别移除 / 按需开启，IBL 本身保留。
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
   const oldEnv = scene.environment;
   const oldEnvIntensity = scene.environmentIntensity ?? 1;
-  const ENV_KEYS = ['wall', 'tower', 'spandrel', 'trimMetal', 'darkMetal',
-    'glass', 'railGlass', 'facadeGlass', 'shopGlass', 'water'];
-  for (const k of ENV_KEYS) {
-    if (M[k]) { M[k].envMap = envRT.texture; M[k].needsUpdate = true; }
-  }
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 0.72;
 
   // ③ 按真实平面生成细节构件
   const { root, shopInfo, counts } = buildShowcaseDetails(model, M, plans, align, {
@@ -166,6 +163,7 @@ export function attachShowcase({ scene, renderer, camera, model, plans, align, o
       u.horizon.value.setHex(night ? 0x22364e : 0xf2c184);
       u.bottomColor.value.setHex(night ? 0x101822 : 0x2a2f38);
     }
+    scene.environmentIntensity = night ? 0.55 : 0.72;
     renderer.toneMappingExposure = night ? 1.42 : 1.08;
   }
   setMode('day');
