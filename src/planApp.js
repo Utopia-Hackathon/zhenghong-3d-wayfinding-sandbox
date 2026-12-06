@@ -34,6 +34,8 @@ import { addPlanEscalators } from './planEscalators.js';
 import { addPlanEntrance } from './planEntrance.js';
 import { addPlanLifts } from './planLifts.js';
 import { createPlanLiftRide } from './planLiftRide.js';
+import { buildCrowdMatchingGeometry } from './crowdMatchingGeometry.js';
+import { createCrowdMatchingPanel } from './crowdMatchingPanel.js';
 
 const canvas = document.getElementById('scene');
 canvas.tabIndex = 0;
@@ -62,6 +64,7 @@ const ui = {
   recenterBtn: document.getElementById('recenter-btn'),
   cutBtn: document.getElementById('cut-btn'),
   visBtn: document.getElementById('vis-btn'),
+  crowdBtn: document.getElementById('f8-crowd-btn'),
 };
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -96,6 +99,7 @@ let searchableStores = [];
 let selectedStore = null;
 let loadSource = 'mock';
 let dashboard = null;
+let crowdMatching = null;
 let guide = null;
 let liftRide = null;
 let namesByFloor = {};
@@ -1015,14 +1019,102 @@ async function init() {
     updateTransferHint(dt, animating);
     if (!animating) updateMovement(dt);
     syncLiftFloors();
+    crowdMatching?.update(dt);
     if (viewMode === 'orbit' && !animating) orbit.update();
     renderer.render(scene, camera);
     requestAnimationFrame(animate);
   }
   requestAnimationFrame(animate);
 
+  // Cross-floor matching is an optional presentation layer. Build it only
+  // after the core scene has started so a missing route or optional-module
+  // error can never block flight, walking, lifts, search, or the dashboard.
+  function disableCrowdMatching(reason) {
+    if (!ui.crowdBtn) return;
+    ui.crowdBtn.disabled = true;
+    ui.crowdBtn.dataset.state = 'unavailable';
+    ui.crowdBtn.title = reason;
+    window.__crowdMatchingError = reason;
+  }
+
+  function setupCrowdMatching() {
+    if (!ui.crowdBtn || crowdMatching) return;
+    try {
+      // Entrances, plan doors, and vertical transport come from the same
+      // walkability graph as manual navigation.
+      const crowdGeometry = buildCrowdMatchingGeometry(model, plans, align, navigation);
+      if (!crowdGeometry) {
+        disableCrowdMatching('跨层找店模型没有可用的公共路线');
+        return;
+      }
+      const frameCrowd = () => {
+        if (guide?.isAnimating()) stopGuide();
+        if (viewMode === 'flight') exitFlight();
+        if (viewMode === 'firstPerson') setViewMode('orbit');
+        setFloor('all');
+        ensureInteriorView();
+        frameAll();
+      };
+      crowdMatching = createCrowdMatchingPanel({
+        root: document.getElementById('f8-crowd-panel'),
+        button: ui.crowdBtn,
+        model,
+        geometry: crowdGeometry,
+        frame: frameCrowd,
+      });
+      ui.crowdBtn.addEventListener('click', () => {
+        const open = !crowdMatching.isOpen();
+        if (open) {
+          dashboard?.close?.();
+          frameCrowd();
+        }
+        crowdMatching.setOpen(open);
+        if (open) {
+          setMessage('<strong>预算 × 时间餐饮匹配</strong><br/>'
+            + '<span class="dim">同一批顾客从 1F 入口出发，分别用经验选择与预算/总耗时匹配重放。</span>');
+        }
+      });
+      ui.crowdBtn.disabled = false;
+      ui.crowdBtn.dataset.state = 'ready';
+      ui.crowdBtn.title = '打开跨层预算 × 时间餐饮匹配演示';
+      window.__crowdMatching = crowdMatching;
+      window.__f8Crowd = crowdMatching;
+      window.__crowdMatchingError = null;
+    } catch (err) {
+      console.warn('[crowdMatching] 可选找店模块未启用：', err);
+      disableCrowdMatching(`找店演示暂不可用：${err?.message || err}`);
+    }
+  }
+
+  function scheduleCrowdMatching() {
+    if (!ui.crowdBtn) return;
+    if (params.get('crowd') === '0') {
+      disableCrowdMatching('已通过 ?crowd=0 关闭找店演示');
+      return;
+    }
+    ui.crowdBtn.disabled = true;
+    ui.crowdBtn.dataset.state = 'loading';
+    ui.crowdBtn.title = '正在准备跨层找店演示';
+    const start = () => {
+      try {
+        setupCrowdMatching();
+      } catch (err) {
+        console.warn('[crowdMatching] 调度失败：', err);
+        disableCrowdMatching(`找店演示调度失败：${err?.message || err}`);
+      }
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(start, { timeout: 2500 });
+    } else {
+      window.setTimeout(start, 0);
+    }
+  }
+  scheduleCrowdMatching();
+
   window.__scene3d = { model, scene, camera, setFloor, setViewMode, planToWorld, floorBaseY };
   window.__guide = guide;
+  window.__crowdMatching = crowdMatching;
+  window.__f8Crowd = crowdMatching;
   window.__liftRide = { getStatus: () => liftRide?.status(currentFloor) ?? null };
   window.__manualTour = {
     getStatus: () => syncManualTourStatus(),
