@@ -21,8 +21,15 @@ function mapFloor(id) {
   return m ? `${m[1]}F` : String(id).toUpperCase();
 }
 
-export function attachInteriorExtension({ scene, includeB1 = false, night = false } = {}) {
+export function attachInteriorExtension({
+  scene, model, includeB1 = false, night = false, xray = false,
+} = {}) {
   const roots = [];
+
+  // 可选揭顶：只在 ?scinterior=1&scxray=1 时收起宿主外壳屋顶，让内部构件从
+  // 总览俯视也看得见。默认关闭，因此 A13「四面墙闭合 / 屋顶全覆盖」在默认态不变。
+  const xrayOn = !!(xray && model?.setShellCut);
+  if (xrayOn) model.setShellCut(0.01);
 
   function add(data, tag) {
     const g = buildInterior(THREE, data, { night, shadows: false });
@@ -39,6 +46,7 @@ export function attachInteriorExtension({ scene, includeB1 = false, night = fals
   let current = 'all';
   function setFloor(floorId) {
     current = floorId || 'all';
+    // 只读验收标记：便于 `chromium --dump-dom` / CI 在无 CDP 环境下核对加载状态
     const target = mapFloor(current);
     for (const root of roots) {
       root.traverse((o) => {
@@ -46,6 +54,10 @@ export function attachInteriorExtension({ scene, includeB1 = false, night = fals
         const f = o.userData?.floor;
         o.visible = target === null || !f || f === 'ALL' || f === target;
       });
+    }
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.dataset.interiorFloor = current;
+      document.body.dataset.interiorVisible = String(visibleCount());
     }
   }
   setFloor('all');
@@ -72,12 +84,29 @@ export function attachInteriorExtension({ scene, includeB1 = false, night = fals
     else if (o.isLineSegments) lineCount++;
   });
 
+  function visibleCount() {
+    let n = 0;
+    for (const root of roots) root.traverse((o) => {
+      if ((o.isMesh || o.isLineSegments) && o.visible) n++;
+    });
+    return n;
+  }
+
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.dataset.interiorStats = JSON.stringify({
+      meshes: meshCount, lines: lineCount, b1: !!b1Root, floors: 8,
+    });
+  }
+
   return {
     roots,
     stats: { meshes: meshCount, lines: lineCount, b1: !!b1Root, floors: 8 },
     setFloor,
+    visibleCount,
+    get floor() { return current; },
     detach() {
       observer?.disconnect();
+      if (xrayOn) model.setShellCut(null);
       for (const root of roots) {
         scene.remove(root);
         root.traverse((o) => {

@@ -36,10 +36,15 @@ export function buildInterior(THREE, data, opts) {
     if (matCache[k]) return matCache[k];
     const c = pal[name] || [160, 160, 160];
     const glass = ['dome','dome2','glass','glassd','eyeglass','shopglass'].indexOf(name) >= 0;
-    const m = new THREE.MeshLambertMaterial({
-      color: new THREE.Color(c[0]/255, c[1]/255, c[2]/255),
+    const col = new THREE.Color(c[0]/255, c[1]/255, c[2]/255);
+    const m = new THREE.MeshStandardMaterial({
+      color: col.clone().lerp(new THREE.Color(0xffffff), glass ? 0.06 : 0.16),
+      roughness: glass ? 0.16 : 0.62,
+      metalness: glass ? 0.08 : 0.16,
+      emissive: col.clone().multiplyScalar(glass ? 0.10 : 0.26),
+      emissiveIntensity: 1,
       side: THREE.DoubleSide,                 // 避免法线反向导致面片消失
-      transparent: glass, opacity: glass ? 0.62 : 1.0,
+      transparent: glass, opacity: glass ? 0.66 : 1.0,
       depthWrite: !glass
     });
     m.name = k; matCache[k] = m; return m;
@@ -88,7 +93,7 @@ export function buildInterior(THREE, data, opts) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     const lm = new THREE.LineBasicMaterial({
-      color: new THREE.Color(c[0]/255,c[1]/255,c[2]/255), transparent:true, opacity:.85});
+      color: new THREE.Color(c[0]/255,c[1]/255,c[2]/255), transparent:true, opacity:.95});
     lm.name = 'ZH_LINE_' + b.m;
     const ls = new THREE.LineSegments(geo, lm);
     ls.name = 'ZH_INT/' + b.g + '/' + b.f + '/lines/' + b.m;

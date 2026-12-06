@@ -974,13 +974,35 @@ async function init() {
   // 室内空间可选扩展层：默认关闭，不改变作品交付范围。
   // ?scinterior=1 → 1F–8F 空间构件；?scinterior=all → 再加 B1 食光里与地铁进场动线。
   // 自带楼层联动与 detach()，不改 setFloor / 数据文件 / 导航节点 / 渲染循环。
-  const scInterior = new URLSearchParams(window.location.search).get('scinterior');
+  const scParams = new URLSearchParams(window.location.search);
+  const scInterior = scParams.get('scinterior');
   if (scInterior === '1' || scInterior === 'all') {
-    interior = attachInteriorExtension({ scene, includeB1: scInterior === 'all' });
+    interior = attachInteriorExtension({
+      scene, model,
+      includeB1: scInterior === 'all',
+      xray: scParams.get('scxray') === '1',
+    });
     interior.setFloor(currentFloor);
+    window.__interior = interior;   // 只读验收钩子（stats / setFloor / detach），正式版可删
   }
 
   frameAll();
+
+  // 取证便利参数（与室内层开关无关）：
+  //   ?scfloor=f7        直达指定楼层
+  //   ?scview=atrium     中庭平视机位，用于查看连桥 / 采光顶 / 电梯井 / 飞天梯
+  const scView = scParams.get('scview');
+  if (scView === 'atrium') {
+    camera.position.set(9, 16, 33);
+    orbit.target.set(9, 15, 15);
+    orbit.update();
+  } else {
+    const scFloor = scParams.get('scfloor');
+    if (scFloor) setTimeout(() => {
+      document.querySelector(`[data-floor="${scFloor}"]`)?.click();
+    }, 80);
+  }
+
   if (ui.badge) {
     const units = plans.reduce((s, p) => s + p.plan.blocks.filter((b) => b.kind === 'unit').length, 0);
     const towers = model.towers?.length ? ` · ${model.towers.length} 塔楼（体量示意）` : '';
