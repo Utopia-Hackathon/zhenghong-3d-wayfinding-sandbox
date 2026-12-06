@@ -1,17 +1,27 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { chromium } = require('D:/AgentHub/cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const path = require('node:path');
+
+// playwright 不是本项目依赖（CI 不跑本脚本）。本机复跑前需：
+//   npm i -D playwright && npx playwright install chromium
+// 或用 CHROME_PATH 指向已安装的 Chrome/Chromium。
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('[skip] 未安装 playwright。复跑请先执行：npm i -D playwright && npx playwright install chromium');
+  process.exit(0);
+}
 
 const url = process.env.ROADSHOW_URL || 'http://127.0.0.1:4174/index.html';
-const evidenceRoot = 'D:/CodexOutputs/黑客松/roadshow-final-evidence';
+// 证据目录默认落在仓库内（跨平台），可用环境变量覆盖。
+const evidenceRoot = process.env.ROADSHOW_EVIDENCE_DIR || path.resolve(__dirname, '../docs/evidence/roadshow-final');
 
 (async () => {
   fs.mkdirSync(evidenceRoot, { recursive: true });
-  const browser = await chromium.launch({
-    executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    headless: true,
-    args: ['--no-proxy-server'],
-  });
+  const launchOpts = { headless: true, args: ['--no-proxy-server'] };
+  if (process.env.CHROME_PATH) launchOpts.executablePath = process.env.CHROME_PATH;
+  const browser = await chromium.launch(launchOpts);
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
