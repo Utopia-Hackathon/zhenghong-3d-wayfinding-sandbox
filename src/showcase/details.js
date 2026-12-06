@@ -522,7 +522,7 @@ export function buildShowcaseDetails(model, M, plans, align, opts = {}) {
   buildDome(root, M, cx, cz, rx, rz, roofY);
   buildFeatures(root, M, cx, cz);
   buildTowerWindows(root, M, model);
-  buildSite(root, M, model.bounds);
+  if (!opts.skipSite) buildSite(root, M, model.bounds);
   return { root, shopInfo, counts: countObjects(root) };
 }
 

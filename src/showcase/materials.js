@@ -256,15 +256,18 @@ export function buildMaterials(renderer) {
     color: 0x29313a, roughness: 0.38, metalness: 0.82, envMapIntensity: 1.2,
   }), { color: 0x29313a }, { color: 0x222a34 });
 
+  // 注意：不要用 transmission。three 的透射材质每帧会额外渲染一遍场景到
+  // transmissionRenderTarget，在嵌入式 / 软件渲染环境里会把帧率直接腰斩，
+  // 进而拖慢看板等 DOM 交互的响应（A07 假设推演探针会读到旧值）。
+  // 这里用「半透明 + clearcoat + 环境反射」达到同等观感，零额外 pass。
   M.glass = new THREE.MeshPhysicalMaterial({
     color: 0xbcd8e6, metalness: 0.0, roughness: 0.08,
-    transmission: 0.82, thickness: 0.35, ior: 1.46,
     transparent: true, opacity: 0.72, side: THREE.DoubleSide,
     envMapIntensity: 1.7, clearcoat: 0.9, clearcoatRoughness: 0.06,
+    depthWrite: false,
   });
   M.railGlass = new THREE.MeshPhysicalMaterial({
     color: 0xa9c8d6, metalness: 0.05, roughness: 0.12,
-    transmission: 0.68, thickness: 0.2, ior: 1.45,
     transparent: true, opacity: 0.42, side: THREE.DoubleSide,
     envMapIntensity: 1.5, depthWrite: false,
   });
@@ -272,7 +275,7 @@ export function buildMaterials(renderer) {
   M.facadeGlass = reg(new THREE.MeshStandardMaterial({
     color: 0x7ba0b4, roughness: 0.14, metalness: 0.3,
     emissive: 0xffa851, emissiveIntensity: 0.04,
-    transparent: true, opacity: 0.9, side: THREE.DoubleSide, envMapIntensity: 1.7,
+    side: THREE.DoubleSide, envMapIntensity: 1.7,
   }), { color: 0x7ba0b4, emissiveIntensity: 0.03 },
      { color: 0x4e6f82, emissiveIntensity: 0.36 });
 
@@ -333,7 +336,6 @@ export function applyMode(M, mode) {
   }
   M.sign.emissiveIntensity = mode === 'night' ? 1.25 : 0.34;
   M.glass.opacity = mode === 'night' ? 0.58 : 0.72;
-  M.facadeGlass.opacity = mode === 'night' ? 0.97 : 0.9;
 }
 
 export { toTexture };

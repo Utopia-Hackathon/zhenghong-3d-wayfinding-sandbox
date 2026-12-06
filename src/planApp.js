@@ -910,12 +910,13 @@ async function init() {
     catch (err) { console.warn('[visualUpgrade] 升级未完全应用：', err); }
   }
 
-  // 全方位模型呈现层：PBR 材质、环境反射、程序化细节几何。不改几何布局、
-  // 不改 plan.json / stores.json、不接管渲染循环、不碰导览与看板。
-  // ?sc0=1 回退原始观感（A/B 与验收取证）；?scnight=1 夜景。
+  // 全方位模型呈现层（默认全覆盖）：PBR 材质、环境反射、渐变天空与雾、
+  // 程序化细节几何、昼夜双模式。不改几何布局、不改 plan.json / stores.json、
+  // 不接管渲染循环，导览 / 看板 / 搜索 / 第一人称 / 电梯等全部保持原样。
+  // ?sc0=1 仅供 A/B 与验收取证回退原始观感；?scnight=1 夜景。
   const scParams = new URLSearchParams(window.location.search);
   if (!scParams.has('sc0')) {
-    showcase = attachShowcase({ scene, renderer, model, plans, align });
+    showcase = attachShowcase({ scene, renderer, camera, model, plans, align });
     showcase.setFloor(currentFloor);
     if (scParams.get('scnight') === '1') showcase.setMode('night');
   }
