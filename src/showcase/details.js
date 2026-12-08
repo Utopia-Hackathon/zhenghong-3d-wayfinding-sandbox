@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { pointInPolygon } from '../planScene.js';
 import { signTexture, toTexture } from './materials.js';
+import { buildRealisticShopfronts } from './shopfrontRealism.js';
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 12);
@@ -572,7 +573,19 @@ export function buildShowcaseDetails(model, M, plans, align, opts = {}) {
   }
   const roofY = model.bounds?.topY ?? opts.roofY ?? 32;
 
-  const shopInfo = buildShopfronts(root, M, plans, align, model);
+  // v6 / PR1：默认走按现场门头形态分档的精细化门脸（L1 几何层，无字、无照片）；
+  // ?scshop0=1 回退到 v4 的统一小盒子门脸，供 A/B 与验收取证。
+  // 新模块自己按 model 的现场照对象精确跳过 32 个铺位，返回结构兼容 shopInfo。
+  const shopInfo = opts.realism === false
+    ? buildShopfronts(root, M, plans, align, model)
+    : (() => {
+        const r = buildRealisticShopfronts(THREE, M, plans, align, model);
+        // setDetailFloor 只遍历 root.children 判断 userData.floor，
+        // 因此把每个 SHOPFACE/fN 扁平挂到细节根，楼层切换才会跟着显隐。
+        for (const fg of [...r.root.children]) root.add(fg);
+        root.userData.shopfrontRealism = r.stats;
+        return r.shopInfo;
+      })();
   buildAtriumDetails(root, M, model);
   buildDome(root, M, cx, cz, rx, rz, roofY);
   buildFeatures(root, M, cx, cz, model);

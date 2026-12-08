@@ -97,9 +97,17 @@ export function attachShowcase({ scene, renderer, camera, model, plans, align, o
   // 中庭中心 / 半轴 / 屋顶标高不再写死：buildShowcaseDetails 直接从
   // model.floors 的 8F 主中庭真实多边形与 bounds.topY 取，避免固定椭圆
   // 与逐层形状不同的洞口错位（旧常量 9.02 / 15.18 / 6.47 / 6.34 已废弃）。
+  const realism = !q.has('scshop0');   // ?scshop0=1 → 回退 v4 门脸做 A/B
   const { root, shopInfo, counts } = buildShowcaseDetails(model, M, plans, align, {
     skipSite: visAlready || noSite,
+    realism,
   });
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.dataset.shopfrontRealism = JSON.stringify({
+      enabled: realism, stats: root.userData.shopfrontRealism || null,
+      shopInfo,
+    });
+  }
 
   // ④ 与 ?vis=high 共存：按 visualUpgrade 标记精确摘除重复的天空 / 广场地面 /
   //    补光 / 楼层灯带，避免双地面 z-fighting、双天空球与灯光过曝。

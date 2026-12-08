@@ -30,6 +30,7 @@ import { matchStoreToBlock, planShopBlocks } from './planNavigation.js';
 import navigation from '../data/plans/NAVIGATION.json';
 import { applyVisualUpgrade } from './visualUpgrade.js';
 import { attachShowcase } from './showcase/attach.js';
+import { planShopfronts } from './showcase/shopfrontRealism.js';
 import { addPlanEscalators } from './planEscalators.js';
 import { addPlanEntrance } from './planEntrance.js';
 import { addPlanLifts } from './planLifts.js';
@@ -1027,6 +1028,8 @@ async function init() {
   //   ?scview=inside     钻到主中庭洞口上方俯视，看逐层回廊 / 连桥 / 飞天梯
   //   ?scview=lookup     站在中庭底部仰视穹顶与层层回廊
   //   ?scview=south      对准南侧次中庭，看逐层导览牌对应的次中庭扶梯
+  //   ?scview=shop       正对某个真实铺位的门脸（默认挑该层无店名铺位，
+  //                      ?scshopfloor=f1 / ?scshopblock=b011 可换），用于门脸精细化取证
   //   室内展示态开启且未指定视角时，自动采用 inside，让开关真的「展示内部」。
   const scView = scParams.get('scview');
   const scFloor = scParams.get('scfloor');
@@ -1073,6 +1076,32 @@ async function init() {
     camera.position.set(southAtrium.cx + 12, 40, southAtrium.cz + 16);
     orbit.target.set(southAtrium.cx, 24, southAtrium.cz);
     orbit.update();
+  } else if (scView === 'shop') {
+    // 只按真实 plan.blocks 的 frontage 定位，不写死坐标：面宽、法向、层高全部同源。
+    const wantFloor = scParams.get('scshopfloor') || 'f8';
+    const wantBlock = scParams.get('scshopblock');
+    const all = planShopfronts(plans, align);
+    // 默认挑无店名铺位（一般没有现场门头照），A/B 时才看得到程序化精细门脸；
+    // 指定 scshopblock 可正对某个具体铺位（含现场照铺位）。
+    // 只挑「法向朝楼体内」的铺位（中庭 / 走廊侧）：外墙铺位从楼外看会被
+    // 外壳墙挡住，取不到有效画面。判据 (mx,mz)·(nx,nz) < 0，纯几何、不写死坐标。
+    const inward = (x) => x.fr.mx * x.fr.nx + x.fr.mz * x.fr.nz < 0;
+    const s0 = (wantBlock && all.find((x) => x.floor === wantFloor && x.id === wantBlock))
+           || all.find((x) => x.floor === wantFloor && !x.name && inward(x))
+           || all.find((x) => x.floor === wantFloor && inward(x))
+           || all.find((x) => x.floor === wantFloor);
+    if (s0) {
+      setFloor(s0.floor, { fromButton: false, preservePose: true });
+      const { fr, y, L } = s0;
+      // 距离按面宽自适应，带一点横向偏移产生商业摄影式透视，不是贴脸正视。
+      const dist = Math.max(9, L * 1.12);
+      const skew = dist * 0.08;
+      camera.position.set(
+        fr.mx + fr.nx * dist + fr.ux * skew, y + 2.05,
+        fr.mz + fr.nz * dist + fr.uz * skew);
+      orbit.target.set(fr.mx + fr.nx * 0.35, y + 2.05, fr.mz + fr.nz * 0.35);
+      orbit.update();
+    }
   } else if (scView === 'atrium') {
     // 不写死坐标：自定义机位容易正好落在某层楼板平面上，只看到楼板剖面。
     // 从 frameAll() 已验证的机位向目标插值拉近，视角一定有效。
