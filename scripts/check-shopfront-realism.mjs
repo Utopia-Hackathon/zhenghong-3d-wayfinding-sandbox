@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  planShopfronts, planFaceParts, facePartWorld,
+  planShopfronts, planFaceParts, photoFaceParts, planSignage, facePartWorld, pickShopView,
   BUCKETS, TIERS, TIER_BY_FLOOR,
 } from '../src/showcase/shopfrontRealism.js';
 
@@ -39,7 +39,7 @@ const shops = planShopfronts(plans, align);
 const problems = [];
 const photoHit = new Set();
 
-console.log('=== 商业门脸精细化 L1 · 几何门禁 v6 ===');
+console.log('=== 商业门脸精细化 L1+L2+L3 · 几何门禁 v6 ===');
 console.log('纯数据层与浏览器同源：planShopfronts / planFaceParts / facePartWorld');
 console.log(`业态分档：${Object.entries(TIERS).map(([k,v]) => `${k}(${v.floors.join('/')})`).join('  ')}`);
 
@@ -71,7 +71,25 @@ for (const floor of F) {
     if (photos.includes(`${floor}:${s.id}`)) photoHit.add(`${floor}:${s.id}`);
 
     const ps = planFaceParts(s);
+    const pps = photoFaceParts(s);
     parts += ps.length; totalParts += ps.length;
+    // L2：照片铺位的「嵌入式厚框」绝不覆盖宿主照片
+    // （照片 y∈[0.125,2.575]、横向 |t| <= L/2-0.07、d=0.12）
+    for (const p of pps) {
+      if (!BUCKETS.includes(p.b)) problems.push(`${floor}/${s.id}: 照片框未知桶 ${p.b}`);
+      if (!(p.d > 0.12 && p.d <= 1.0)) {
+        problems.push(`${floor}/${s.id}: 照片框 d=${p.d} 未置于照片之外`);
+      }
+      if (['panel','glass','interior','grille','bench'].includes(p.b)) {
+        problems.push(`${floor}/${s.id}: 照片框含 ${p.b}，会盖掉现场照`);
+      }
+      const lo = p.h - p.sy / 2, hi = p.h + p.sy / 2;
+      const verticalOverlap = hi > 0.125 && lo < 2.575;
+      const outsidePhotoWidth = Math.abs(p.t) >= s.L / 2;
+      if (verticalOverlap && !outsidePhotoWidth) {
+        problems.push(`${floor}/${s.id}: 照片框部件 h=${p.h} t=${p.t.toFixed(2)} 压进照片区域`);
+      }
+    }
     for (const p of ps) {
       if (!BUCKETS.includes(p.b)) problems.push(`${floor}/${s.id}: 未知部件桶 ${p.b}`);
       bucketTally[p.b] = (bucketTally[p.b] || 0) + 1;
@@ -108,12 +126,49 @@ console.log('    （实际跳过数见 document.body.dataset.shopfrontRealism.st
 console.log('    manifest 槽位只是静态登记，二者口径不同，未命中不算冲突。');
 console.log('部件桶：' + BUCKETS.map((b) => `${b}=${bucketTally[b] || 0}`).join('  '));
 
-// 合规性：模块不写数据文件、L1 无品牌字
-const src = fs.readFileSync(path.join(root, 'src/showcase/shopfrontRealism.js'), 'utf8');
-if (/signTexture|toTexture|canvasText|fillText/.test(src)) {
-  problems.push('L1 源码出现文字绘制调用（品牌字应留到 PR2）');
+// L3 字标：名字必须全部来自 names.json，不新造品牌
+const photoKeys = new Set(photos);
+const signage = planSignage(plans, align, photoKeys);
+const nameWhitelist = new Set(F.flatMap((f) => Object.values(readJson(`data/plans/${f}/names.json`).blocks)
+  .filter((v) => v && v.name).map((v) => v.name)));
+for (const g of signage) {
+  if (!nameWhitelist.has(g.name)) problems.push(`${g.floor}/${g.id}: 字标「${g.name}」不在 names.json 白名单`);
+  if (!(g.width > 0 && g.width <= 7.2)) problems.push(`${g.floor}/${g.id}: 字标宽度 ${g.width} 越界`);
 }
+const tri = { photo: 0, named: 0, plain: 0 };
+for (const s of shops) {
+  if (photoKeys.has(`${s.floor}:${s.id}`)) tri.photo++;
+  else if (s.name) tri.named++;
+  else tri.plain++;
+}
+console.log(`\nL3 字标：${signage.length} 个（全部来自 names.json）| 静态三态：`
+  + `有现场照 ${tri.photo} / 有店名无照 ${tri.named} / 无依据无字 ${tri.plain}`);
+console.log('注：运行时照片键集合来自 model 的 plan-storefront-photo / plan-f8-storefront-photo');
+console.log('    （含 F8 样板层），比静态 manifest 29 槽位略多，运行时字标数会少几个，属口径差异。');
+console.log('按楼层字标：' + F.map((f) => `${f}=${signage.filter((x) => x.floor === f).length}`).join(' '));
+if (signage.length === 0) problems.push('没有任何品牌字标（L3 未生效）');
+if (tri.plain === 0) problems.push('三态里没有「无依据无字」铺位，疑似给全部铺位编了字');
+
+// ?scview=shop 机位：8 层都能选到「相机不卡进实体」的铺位
+let camFails = 0;
+for (const f of F) {
+  const v = pickShopView(plans, align, { floor: f });
+  if (!v) { problems.push(`${f}: pickShopView 返回 null`); camFails++; continue; }
+  const [cx, cy, cz] = v.camera;
+  if (![cx, cy, cz].every(Number.isFinite) || Math.abs(cx) > 80 || Math.abs(cz) > 90) {
+    problems.push(`${f}: 取证机位坐标越界 ${v.camera}`); camFails++;
+  }
+}
+console.log(`\n?scview=shop 机位：${F.length - camFails}/${F.length} 层可选到有效铺位（相机不卡进实体）`);
+const forced = pickShopView(plans, align, { floor: 'f8', block: 'b011' });
+if (!forced) problems.push('指定外墙铺位 b011 时无法给出有效机位');
+else console.log(`  指定 b011 → ${forced.shop.id}（fallback=${forced.fallback}）`);
+
+// 合规性：模块不写数据文件
+const src = fs.readFileSync(path.join(root, 'src/showcase/shopfrontRealism.js'), 'utf8');
 if (!/planFaceParts/.test(src)) problems.push('纯数据部件表缺失');
+if (!/planSignage/.test(src)) problems.push('字标规划缺失');
+if (!/navigable:\s*false/.test(src)) problems.push('字标未显式标注不可导航');
 
 if (problems.length) {
   console.error(`\n[FAIL] ${problems.length} 项：`);
@@ -121,5 +176,5 @@ if (problems.length) {
   if (problems.length > 40) console.error(`  ... 另有 ${problems.length - 40} 项`);
   process.exit(1);
 }
-console.log('\n[OK] 业态分档正确 / 部件不钻实体、不越面宽、不越轮廓 / L1 无品牌字 / 现场照铺位已登记');
+console.log('\n[OK] 业态分档正确 / 部件不钻实体、不越面宽、不越轮廓 / 照片框不盖真素材 / 字标全在白名单内');
 console.log('边界：默认态可见，?sc0=1 整体回退、?scshop0=1 单独回退；不写 stores.json / 不改 verified。');

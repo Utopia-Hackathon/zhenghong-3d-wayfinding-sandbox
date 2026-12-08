@@ -138,7 +138,153 @@ export function planShopfronts(plans, align) {
   return shops;
 }
 
+/**
+ * 纯数据：为 ?scview=shop 选一个「相机不会卡进实体店铺体块」的铺位。
+ *
+ * 之前用 mx*nx+mz*nz<0 近似「朝内」不可靠（f8 多数铺位都判成朝外），
+ * 指定 b011 / b012 时相机被放进店铺实体内部，截图变成一整片纯色墙。
+ * 这里改为**真实几何判定**：相机候选点若落在同层任一 unit 块的多边形内 → 无效。
+ * 指定 block 时若无效，自动退回该层第一个有效铺位，并在返回值里标注 fallback。
+ *
+ * @returns {{shop, camera:[x,y,z], target:[x,y,z], fallback:boolean}}
+ */
+function pointInPoly(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) &&
+        x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+export function pickShopView(plans, align, opts = {}) {
+  const shops = planShopfronts(plans, align);
+  const floor = opts.floor || 'f8';
+  const pr = plans.find((p) => p.floor === floor);
+  if (!pr) return null;
+  const off = align?.[floor] || { dx: 0, dz: 0 };
+  // 同层实体店铺体块（世界坐标，与 planShopfronts 同一套变换）
+  const solids = (pr.plan.blocks || [])
+    .filter((b) => b.kind === 'unit')
+    .map((b) => (b.outer || []).map(([px, py]) => [px + off.dx, -py - off.dz]))
+    .filter((poly) => poly.length >= 3);
+  const inSolid = (x, z) => solids.some((poly) => pointInPoly(x, z, poly));
+
+  // 楼体 bbox（所有块的顶点），用来拦住「相机被推到楼外很远」的候选点。
+  const allPts = (pr.plan.blocks || []).flatMap((b) =>
+    (b.outer || []).map(([px, py]) => [px + off.dx, -py - off.dz]));
+  const xr = [Math.min(...allPts.map((q) => q[0])), Math.max(...allPts.map((q) => q[0]))];
+  const zr = [Math.min(...allPts.map((q) => q[1])), Math.max(...allPts.map((q) => q[1]))];
+  const inRange = (x, z) => x > xr[0] - 12 && x < xr[1] + 12 && z > zr[0] - 12 && z < zr[1] + 12;
+
+  const isValid = (sp) => {
+    const dist = Math.max(9, sp.L * 1.12);
+    for (const d of [dist, dist * 0.75, dist * 1.35]) {
+      const cx = sp.fr.mx + sp.fr.nx * d, cz = sp.fr.mz + sp.fr.nz * d;
+      if (!inRange(cx, cz) || inSolid(cx, cz)) continue;
+      // 视线畅通：相机 → 门脸中心的线段不得穿过任何实体店铺体块。
+      // 只判「相机不在实体内」不够：f8 b011 的相机虽在单位块外，
+      // 但落在整片楼板上，且回看门脸要穿过 core / 相邻 unit，截图会变成纯色墙。
+      const tx = sp.fr.mx + sp.fr.nx * 0.35, tz = sp.fr.mz + sp.fr.nz * 0.35;
+      let blocked = false;
+      for (let k = 1; k < 12; k++) {
+        const u = k / 12;
+        const px = cx + (tx - cx) * u, pz = cz + (tz - cz) * u;
+        if (inSolid(px, pz)) { blocked = true; break; }
+      }
+      if (!blocked) return { d, cx, cz };
+    }
+    return null;
+  };
+
+  const pool = shops.filter((x) => x.floor === floor);
+  let chosen = null, fallback = false;
+  if (opts.block) {
+    const exact = pool.find((x) => x.id === opts.block);
+    if (exact) {
+      const v = isValid(exact);
+      if (v) chosen = { sp: exact, ...v };
+    }
+  }
+  if (!chosen) {
+    // 优先「有店名且无字标冲突」的铺位（能看到 L3 效果），其次任意有效铺位
+    const ordered = [
+      ...pool.filter((x) => x.name).sort((a, b) => b.L - a.L),
+      ...pool.filter((x) => !x.name).sort((a, b) => b.L - a.L),
+    ];
+    for (const sp of ordered) {
+      const v = isValid(sp);
+      if (v) { chosen = { sp, ...v }; break; }
+    }
+    fallback = !!opts.block;
+  }
+  if (!chosen) return null;
+  const { sp, d, cx, cz } = chosen;
+  const skew = d * 0.08;
+  // 相机放在本层楼板之上（层高 4m，+6.2 越过楼板与挑板），从外侧斜俯看门脸。
+  // 低于此高度时，外墙铺位的相机会被整片 slab 包住，截图变成一整片纯色墙。
+  return {
+    shop: { floor: sp.floor, id: sp.id, name: sp.name, tier: sp.tier, L: sp.L },
+    camera: [cx + sp.fr.ux * skew, sp.y + 6.2, cz + sp.fr.uz * skew],
+    target: [sp.fr.mx + sp.fr.nx * 0.35, sp.y + 2.45, sp.fr.mz + sp.fr.nz * 0.35],
+    fallback,
+  };
+}
+
 /* ── 纯数据层 B：单个铺位的全部部件（门禁与浏览器同源） ─────────────── */
+
+/**
+ * L2 · 现场门头照片铺位的「嵌入式厚框」。
+ *
+ * 宿主 planStorefronts.js 的照片对象实测口径：PlaneGeometry(edge.length-0.14, 2.45)，
+ * 中心 y = ground+1.35（覆盖 y ∈ [0.125, 2.575]），朝外 d = 0.12，
+ * 另有 plan-shop-sign 文字招牌在 ground+2.9。
+ * 因此这里**只在照片区域之外**加构件：左右立柱放在面宽外侧、上楣/檐线在
+ * y > 2.575、基座/底灯在 y < 0.125，绝不覆盖或共面盖掉现场照片与文字招牌。
+ * 形态依据：COACH / ARC'TERYX 现场照的厚石材边框 + 上檐灯 + 筒灯。
+ * 不新增招牌板、玻璃、店内贴片 —— 那些会盖住真素材。
+ */
+export function photoFaceParts(s) {
+  const L = s.L;
+  const out = [];
+  const put = (b, t, d, h, sx, sy, sz) => out.push({ b, t, d, h, sx, sy, sz });
+  for (const sign of [-1, 1]) {
+    put('stone', sign * (L / 2 + 0.02), 0.30, 1.90, 0.20, 3.72, 0.24);  // 完全在照片外侧
+  }
+  put('stone', 0, 0.30, 3.30, L + 0.24, 0.22, 0.24);                     // 上楣（照片上方）
+  put('stone', 0, 0.30, 0.01, L + 0.20, 0.20, 0.24);                     // 下基座（y<=0.11，完全在照片下方）
+  put('glow', 0, 0.40, 3.45, L * 0.96, 0.055, 0.06);                     // 上檐灯线
+  put('glow', 0, 0.40, 0.06, L * 0.96, 0.045, 0.06);                     // 底部灯线（y<=0.083）
+  put('dark', 0, 0.28, 0.055, L, 0.10, 0.20);                            // 踢脚收口（y<=0.105）
+  const lampN = Math.max(2, Math.min(6, Math.floor(L / 2.3)));
+  for (let k = 0; k < lampN; k++) {
+    put('glowCool', (k / (lampN - 1) - 0.5) * L * 0.86, 0.46, 3.62, 0.16, 0.055, 0.16);
+  }
+  return out;
+}
+
+/**
+ * L3 · 品牌字标规划（纯数据）。
+ * 只给「names.json 有店名」且「没有现场照片」的铺位上字；名字只取已有数据，
+ * 不新造、不进 stores.json、不注册导航节点、不可点击、不弹店卡。
+ * 23 条 manifest 的 posVerified=false 启发式落位仍只走照片通道，不升级分级。
+ */
+export function planSignage(plans, align, photoKeys = new Set(), isPhoto = null) {
+  const out = [];
+  for (const s of planShopfronts(plans, align)) {
+    // 运行时传 isPhoto（按宿主照片对象世界坐标判定），与门脸几何完全同源；
+    // 不传时退回静态 photoKeys（门禁的近似口径）。
+    const blocked = isPhoto ? isPhoto(s.fr) : photoKeys.has(`${s.floor}:${s.id}`);
+    if (!s.name || blocked) continue;
+    out.push({ floor: s.floor, id: s.id, name: s.name, tier: s.tier,
+      L: s.L, y: s.y, fr: s.fr,
+      color: TIERS[s.tier].glow,
+      width: Math.min(s.L * 0.58, 7.2), height: 0.56,
+    });
+  }
+  return out;
+}
 
 /**
  * 局部坐标：t = 沿门脸横向，d = 沿外法向朝外，h = 相对本层地面标高。
@@ -146,7 +292,8 @@ export function planShopfronts(plans, align) {
  *           → 招牌带 d=0.26 → 灯线/字板 d=0.345 → 筒灯 d=0.46。
  * 所有 d ≥ 0.02，绝不钻进实心店铺体块内部（会被白墙挡住 / 造成穿模）。
  */
-export function planFaceParts(s) {
+export function planFaceParts(s, opts = {}) {
+  if (opts.photo) return photoFaceParts(s);
   const T = TIERS[s.tier];
   const L = s.L;
   const out = [];
@@ -300,6 +447,30 @@ function interiorCanvas(kind) {
   return c;
 }
 
+function signageCanvas(THREE, name, tier, color) {
+  const c = document.createElement('canvas');
+  c.width = 768; c.height = 128;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  const hex = '#' + color.toString(16).padStart(6, '0');
+  const label = { luxury: 'INTERNATIONAL BEAUTY · L1', fashion: 'FASHION & LIFESTYLE',
+    digital: 'TECH & LIVING', dining: 'DINING · ZHENGHONG CITY' }[tier] || '';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  // 发光晕：多层模糊叠加，模拟现场招牌的背光字
+  g.font = '600 64px "WenQuanYi Micro Hei", "PingFang SC", "Microsoft YaHei", sans-serif';
+  g.shadowColor = hex; g.shadowBlur = 26; g.fillStyle = hex;
+  g.fillText(name, c.width / 2, 54);
+  g.shadowBlur = 12; g.fillText(name, c.width / 2, 54);
+  g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,0.92)';
+  g.fillText(name, c.width / 2, 54);
+  g.font = '400 20px "Helvetica Neue", Arial, sans-serif';
+  g.fillStyle = 'rgba(235,225,205,0.72)';
+  g.fillText(label, c.width / 2, 104);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function makeMaterials(THREE) {
   const std = (color, rough, metal, extra = {}) => new THREE.MeshStandardMaterial({
     color, roughness: rough, metalness: metal, ...extra,
@@ -338,6 +509,7 @@ export function buildRealisticShopfronts(THREE, M, plans, align, model) {
 
   // 与 details.js 同一套 photo 跳过逻辑：按宿主对象的世界坐标精确匹配。
   const photoPts = [];
+  const photoKeys = new Set();
   if (model?.group) {
     model.group.updateWorldMatrix(true, true);
     const v = new THREE.Vector3();
@@ -347,10 +519,15 @@ export function buildRealisticShopfronts(THREE, M, plans, align, model) {
       if (k === 'plan-storefront-photo' || k === 'plan-f8-storefront-photo') {
         o.getWorldPosition(v);
         photoPts.push([v.x, v.z]);
+        if (o.userData?.floor && o.userData?.blockId) {
+          photoKeys.add(`${o.userData.floor}:${o.userData.blockId}`);
+        }
       }
     });
   }
   const hasPhoto = (fr) => photoPts.some(([x, z]) => Math.hypot(x - fr.mx, z - fr.mz) < 2.2);
+  // 字标规划用运行时真实的照片铺位集合，与浏览器同源，不靠静态 manifest 近似。
+  const allSignage = planSignage(plans, align, photoKeys, hasPhoto);
 
   const MAT = makeMaterials(THREE);
   const panelMat = {};
@@ -395,13 +572,19 @@ export function buildRealisticShopfronts(THREE, M, plans, align, model) {
     fg.userData.tier = tier;
 
     const B = Object.fromEntries(BUCKETS.map((k) => [k, []]));
+    const signage = allSignage.filter((x) => x.floor === floor);
+    const signageIds = new Set(signage.map((x) => x.id));
     for (const s of list) {
-      if (hasPhoto(s.fr)) { stats.skippedPhoto++; continue; }
-      for (const p of planFaceParts(s)) {
+      const isPhoto = hasPhoto(s.fr);
+      if (isPhoto) stats.skippedPhoto++;
+      // L2：照片铺位只加「嵌入式厚框」，不跳过；L1：无照片铺位走完整四档模板。
+      for (const p of planFaceParts(s, { photo: isPhoto })) {
         B[p.b].push({ p: facePartWorld(s.fr, s.y, p), s: [p.sx, p.sy, p.sz], ry: s.fr.ry });
       }
       stats.total++;
       stats.byTier[tier] = (stats.byTier[tier] || 0) + 1;
+      stats.triState = stats.triState || { photo: 0, named: 0, plain: 0 };
+      stats.triState[isPhoto ? 'photo' : (signageIds.has(s.id) ? 'named' : 'plain')]++;
     }
 
     inst(fg, BOX, MAT.dark, B.dark, 'FACE/BASE');
@@ -417,6 +600,24 @@ export function buildRealisticShopfronts(THREE, M, plans, align, model) {
     inst(fg, BOX, MAT.bench, B.bench, 'FACE/BENCH');
     inst(fg, BOX, MAT.floorIn, B.floorIn, 'FACE/FLOOR_IN');
     inst(fg, PLANE, MAT.interior[TIERS[tier].interior], B.interior, 'FACE/INTERIOR_GLOW');
+
+    // L3 字标：每个名字一张小 canvas，同层挂在 SHOPFACE/fN 下，随 setFloor 显隐。
+    // 不进 stores.json、不可点击、不弹店卡；只是招牌板上的发光字。
+    for (const s of signage) {
+      const tex = signageCanvas(THREE, s.name, s.tier, TIERS[s.tier].glow);
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex, transparent: true, depthWrite: false, toneMapped: false,
+        side: THREE.DoubleSide,
+      });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(s.width, s.height), mat);
+      m.position.set(s.fr.mx + s.fr.nx * 0.42, s.y + 3.14, s.fr.mz + s.fr.nz * 0.42);
+      m.rotation.y = s.fr.ry;
+      m.name = 'FACE/SIGN/' + s.id;
+      m.userData = { group: 'shopfront-signage', floor, name: s.name,
+        source: 'names.json', verified: false, navigable: false };
+      fg.add(m);
+      stats.signage = (stats.signage || 0) + 1;
+    }
 
     stats.floors[floor] = { shops: list.length, tier,
       instances: BUCKETS.reduce((n, k) => n + B[k].length, 0) };

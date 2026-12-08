@@ -58,7 +58,7 @@ npm run preview    # 本地预览构建结果
 - 系统内排队、客流与指标数据**全部为模拟数据**，不接入任何真实商业系统，不做真实支付，不宣称与正弘城或任何平台存在合作关系。
 - 门店名称、楼层来自公开信息与现场观察，**点位坐标为示意值**，非商场官方数据。
 - 1–5F / B1 / 9F 不建内部，仅保留建筑外壳——这是范围边界，不是遗漏。
-- 室内空间扩展**默认关闭**；开启时按宿主真实平面做逐层空区重定位与精确相交裁切（门禁 [`check-interior-overlap.mjs`](scripts/check-interior-overlap.mjs) 保证不穿模），只掀屋顶盖板（四墙与塔楼体量保留），自动切到按真实中庭计算的内部机位（`?scview=inside` / `lookup` / `atrium` / `all` 可切换），并统一透明渲染层级、跳过已有现场门头照片的铺位。商业门脸按仓库内现场实拍分四档业态建模（F1 轻奢 / F2–5 零售 / F6 3C / F7–8 餐饮），依据与红线见 [`docs/SHOPFRONT-REALISM.md`](docs/SHOPFRONT-REALISM.md)；L1 阶段招牌无字、不新增品牌与点位，品牌字标另排。示意层原有的两段「飞天梯」已删除（与宿主按现场照片建的真飞天梯同框重影）；次中庭普通扶梯按仓库内 8 张逐层导览牌实拍补为**示意级展示构件**（`?scview=south` 可查看），证据与边界见 [`docs/SECONDARY-ATRIUM-ESCALATORS.md`](docs/SECONDARY-ATRIUM-ESCALATORS.md)。它仍是公开资料示意还原、**非测绘精度**，不用于导览判定、疏散或工程判断，也不写入点位与导航数据。演示片拍于该融合修复之前，片中的飘窗格与屋顶白色斜条是**当时的已知缺陷、现已修复**，不代表当前画面；演示片不是验收证据，逐项判定以 [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) 为准。
+- 室内空间扩展**默认关闭**；开启时按宿主真实平面做逐层空区重定位与精确相交裁切（门禁 [`check-interior-overlap.mjs`](scripts/check-interior-overlap.mjs) 保证不穿模），只掀屋顶盖板（四墙与塔楼体量保留），自动切到按真实中庭计算的内部机位（`?scview=inside` / `lookup` / `atrium` / `all` 可切换），并统一透明渲染层级、跳过已有现场门头照片的铺位。商业门脸按仓库内现场实拍分四档业态建模（F1 轻奢 / F2–5 零售 / F6 3C / F7–8 餐饮），依据与红线见 [`docs/SHOPFRONT-REALISM.md`](docs/SHOPFRONT-REALISM.md)；招牌字标只取 `names.json` 已有店名、现场照铺位只加不遮照片的厚框，不新增品牌与点位，证据与三态清单见该文档。示意层原有的两段「飞天梯」已删除（与宿主按现场照片建的真飞天梯同框重影）；次中庭普通扶梯按仓库内 8 张逐层导览牌实拍补为**示意级展示构件**（`?scview=south` 可查看），证据与边界见 [`docs/SECONDARY-ATRIUM-ESCALATORS.md`](docs/SECONDARY-ATRIUM-ESCALATORS.md)。它仍是公开资料示意还原、**非测绘精度**，不用于导览判定、疏散或工程判断，也不写入点位与导航数据。演示片拍于该融合修复之前，片中的飘窗格与屋顶白色斜条是**当时的已知缺陷、现已修复**，不代表当前画面；演示片不是验收证据，逐项判定以 [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) 为准。
 
 ---
 
