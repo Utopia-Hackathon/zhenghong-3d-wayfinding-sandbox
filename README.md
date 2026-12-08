@@ -11,12 +11,11 @@
 
 **参赛队伍**：飞往乌托邦　|　**作品名称**：正弘城3D导览推演沙盘　|　**提交节点**：预赛 2026-12-06 · 决赛 2026-12-12/13（线下）
 
-> 🎬 **在线演示**：<!-- DEMO_URL -->待填入公网演示链接后替换（无需安装、点开即玩）<!-- /DEMO_URL -->
+> 🎬 **在线演示**：<!-- DEMO_URL -->待队长填入公网演示链接后替换（无需安装、点开即玩；本仓库不记录访问凭据）<!-- /DEMO_URL -->
+> 🎞️ **功能演示片**：[2 分 24 秒 · 720p 在线播放](docs/evidence/demo-1207/demo-720p.mp4)　|　[1080p 母版](docs/evidence/demo-1207/demo-1080p.mp4)　|　[关键帧与说明](docs/evidence/demo-1207/)
 > 📖 **3 分钟看懂**：[DEMO.md](docs/DEMO.md)（三步上手：打开 → 拖滑块 → 搜店铺）
 
-<!-- HERO_SHOT
-![作品预览](docs/evidence/hero.gif)
-/HERO_SHOT -->
+![作品预览](docs/evidence/demo-1207/cover.png)
 
 ---
 
@@ -38,7 +37,7 @@ npm run preview    # 本地预览构建结果
 
 需要 Node.js 22.x 与支持 WebGL2 的现代浏览器。项目**无需数据库、无需环境变量、无需 API 密钥**——全部数据为静态 JSON，推演在浏览器内完成。详见 [运行说明](docs/RUNBOOK.md)。
 
-演示参数：`?dash=1` 直接展开看板、`?seed=<数字>` 换一组客流、`?debug=1` 打开帧率 HUD、`?crowd=0` 关闭可选找店演示。
+演示参数：`?dash=1` 直接展开看板、`?seed=<数字>` 换一组客流、`?debug=1` 打开帧率 HUD、`?crowd=0` 关闭可选找店演示；呈现层可用 `?scnight=1` 切夜景、`?sc0=1` 回退原始观感做 A/B、`?scinterior=1` / `?scinterior=all` 开启**默认关闭**的室内空间扩展、`?scxray=1` 揭顶取证、`?scfloor=f7` 直达楼层、`?scview=atrium` 拉近看中庭。完整开关表见 [演示片证据包](docs/evidence/demo-1207/)。
 
 ---
 
@@ -59,6 +58,7 @@ npm run preview    # 本地预览构建结果
 - 系统内排队、客流与指标数据**全部为模拟数据**，不接入任何真实商业系统，不做真实支付，不宣称与正弘城或任何平台存在合作关系。
 - 门店名称、楼层来自公开信息与现场观察，**点位坐标为示意值**，非商场官方数据。
 - 1–5F / B1 / 9F 不建内部，仅保留建筑外壳——这是范围边界，不是遗漏。
+- 演示片中的「室内空间扩展」是**默认关闭的可选开关**，为公开资料示意还原、非测绘精度，不用于导览判定、疏散或工程判断；片中「揭顶」为取证视图，不代表默认交付形态（默认态屋顶全覆盖）。演示片不是验收证据，逐项判定以 [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) 为准。
 
 ---
 
@@ -111,11 +111,13 @@ docs/sources/official/  官方赛事文件与模板（8 份）
 
 | 想了解 | 看这里 |
 | --- | --- |
+| **功能演示片（2 分 24 秒，逐项演示真实功能）** | [在线播放 · 720p](docs/evidence/demo-1207/demo-720p.mp4) · [关键帧与说明](docs/evidence/demo-1207/) |
 | **三步上手演示（评委快速通道）** | [DEMO.md](docs/DEMO.md) |
 | 作品一句话、做了什么、怎么用 | [作品说明](docs/WORK_DESC.md) |
 | 痛点主体、发生环节、形成依据 | [痛点定义单](docs/PAIN_POINT.md) |
 | 主指标怎么算、边界条件 | [经营指标口径](docs/METRICS_DEF.md) |
 | 逐项验收状态与证据（唯一结果记录） | [验收清单](docs/ACCEPTANCE.md) |
+| 呈现层与室内扩展合入后需复跑哪些判据 | [合并后复跑清单（待 owner 判定）](docs/ACCEPTANCE_RECHECK_1207.md) |
 | 照命令复现各验收判据 | [一键复跑证据索引](docs/EVIDENCE_INDEX.md) |
 | 真实命令与环境边界 | [运行说明](docs/RUNBOOK.md) |
 | 调研过程、来源与事实记录 | [外部核查](docs/RESEARCH.md) · [调研留痕](docs/RESEARCH_LOG.md) |
