@@ -3,16 +3,18 @@
 // 默认不加载。仅 ?scinterior=1（1F–8F 空间构件）或 ?scinterior=all
 // （再加 B1 食光里与地铁 C 口进场动线）时挂载。
 //
-// 设计约束：
-//  1. 零侵入 setFloor()：用 MutationObserver 监听楼层条 .active 变化自行同步显隐，
-//     不修改宿主的楼层切换函数，也不与 PR #192 的呈现层争抢同一个改动点；
-//  2. 不改几何布局、不改 plan.json / stores.json、不注册导航节点、不接管渲染循环；
-//  3. 不隐藏屋顶盖板（A13）；全部构件自带 ZH_INT_EXT/ 命名空间，detach() 可完整回退；
-//  4. 与 PR #192 互补：dome / decor / eye / plat / rail / atrium / shop* / esc /
-//     floor / shell / roof / tower / core / park / parking 已在配准导出时排除，
-//     两 PR 同时合并不会出现双穹顶、双栏板或 z-fighting。
+// 原生融合（v3）：
+//  1. 挂载前用 interiorFit.js 按宿主 model.floors 的真实 unit 体块 / 逐层中庭 /
+//     公共轮廓裁切数据，杜绝「示意移植件嵌进精模实体」；采光顶抬到屋面之上。
+//  2. 只掀屋顶盖板，不隐藏 facade / massing / 不改 wallMat.clippingPlanes：
+//     四墙闭合 + 塔楼体量保留 → 内部可见且塔楼亮窗不再悬空。
+//  3. 楼层联动由 planApp.setFloor() 单一派发，不再用 MutationObserver 抢状态。
+//  4. night 透传，与呈现层同一套昼夜调色板。
+//  5. 不改 plan.json / stores.json、不注册导航节点、不接管渲染循环；默认态零改动。
 import * as THREE from 'three';
 import { ZH_INTERIOR_FLOORS, ZH_INTERIOR_B1, buildInterior } from './interior.js';
+import { fitInteriorData, hostContextFromModel } from './interiorFit.js';
+import { applyRenderLayers } from './renderLayers.js';
 
 /** 宿主楼层 id（f1…f8 / all）→ 数据楼层标记（1F…8F / null） */
 function mapFloor(id) {
@@ -21,32 +23,70 @@ function mapFloor(id) {
   return m ? `${m[1]}F` : String(id).toUpperCase();
 }
 
+/**
+ * 只掀屋顶盖板：宿主 setShellCut(cutY) 会连带隐藏 facade / massing 并改写裁剪平面，
+ * 那正是「塔楼亮窗悬空」的根因。这里只动 plan-roof 一个对象，四墙与塔楼体量原样保留，
+ * 因此 A13-1 四面墙闭合在展示态仍然成立，A13-2 仅在展示态按设计掀开。
+ */
+export function setInteriorRoofView(model, on) {
+  const roof = model?.shell?.children?.find((o) => o.userData?.kind === 'plan-roof');
+  if (!roof) return false;
+  const before = roof.visible;
+  roof.visible = !on;
+  return before !== roof.visible;
+}
+
 export function attachInteriorExtension({
-  scene, model, includeB1 = false, night = false, xray = false,
+  scene, model, includeB1 = false, night = false,
 } = {}) {
   const roots = [];
+  const ctx = hostContextFromModel(model);
+  const roofTopY = ctx.topY;
 
-  // 可选揭顶：只在 ?scinterior=1&scxray=1 时收起宿主外壳屋顶，让内部构件从
-  // 总览俯视也看得见。默认关闭，因此 A13「四面墙闭合 / 屋顶全覆盖」在默认态不变。
-  const xrayOn = !!(xray && model?.setShellCut);
-  if (xrayOn) model.setShellCut(0.01);
-
-  function add(data, tag) {
+  function add(rawData, tag) {
+    // B1 宿主没有地下层平面，只有公共轮廓：只做去重 / 越界 / 跨层裁切，
+    // 不做中庭映射（否则会把地铁动线拉到 1F 中庭里）。
+    const { data, stats } = fitInteriorData(rawData, ctx, {
+      roofTopY, relocate: tag !== 'B1',
+    });
     const g = buildInterior(THREE, data, { night, shadows: false });
     g.name = `ZH_INT_EXT/${tag}`;
     g.userData.source = 'interior-extension';
+    g.userData.fitStats = stats;
     scene.add(g);
     roots.push(g);
-    return g;
+    return { g, stats };
   }
 
-  const floorsRoot = add(ZH_INTERIOR_FLOORS, 'FLOORS');
-  const b1Root = includeB1 ? add(ZH_INTERIOR_B1, 'B1') : null;
+  const floorsPart = add(ZH_INTERIOR_FLOORS, 'FLOORS');
+  const b1Part = includeB1 ? add(ZH_INTERIOR_B1, 'B1') : null;
+
+  // 与呈现层共用同一张渲染层级表：玻璃 10 / 线 20 / 发光 30，透明不写深度，
+  // 避免三套透明面在真机上互相闪烁或遮挡。
+  const layered = applyRenderLayers(roots);
+
+  // 展示态把穹顶玻璃与长条采光顶改成高透：从总览俯视能看进中庭，
+  // 层层回廊 / 连桥 / 飞天梯才真正可见（否则被不透明球壳完全盖住）。
+  // clone 材质后替换，不动共享材质；detach 时精确还原。
+  const softened = [];
+  const soften = (o, opacity) => {
+    if (!o?.material) return;
+    const orig = o.material;
+    const soft = orig.clone();
+    soft.transparent = true;
+    soft.opacity = opacity;
+    soft.depthWrite = false;
+    o.material = soft;
+    softened.push({ obj: o, orig, soft });
+  };
+  soften(scene.getObjectByName('DOME/GLASS'), 0.14);
+  for (const root of roots) root.traverse((o) => {
+    if (o.isMesh && String(o.name || '').includes('/streetroof/')) soften(o, 0.20);
+  });
 
   let current = 'all';
   function setFloor(floorId) {
     current = floorId || 'all';
-    // 只读验收标记：便于 `chromium --dump-dom` / CI 在无 CDP 环境下核对加载状态
     const target = mapFloor(current);
     for (const root of roots) {
       root.traverse((o) => {
@@ -62,22 +102,6 @@ export function attachInteriorExtension({
   }
   setFloor('all');
 
-  // 楼层条由 planApp.js 的 renderFloorBar/highlightFloorButton 维护，
-  // 这里只读监听，不改宿主任何逻辑；键盘 Digit0-8、导览切层同样会反映到 .active。
-  const bar = document.getElementById('floor-bar');
-  let observer = null;
-  if (bar) {
-    const read = () => bar.querySelector('button.active')?.dataset.floor || 'all';
-    let last = read();
-    observer = new MutationObserver(() => {
-      const now = read();
-      if (now !== last) { last = now; setFloor(now); }
-    });
-    observer.observe(bar, { subtree: true, attributes: true, attributeFilter: ['class'] });
-    const initial = read();
-    if (initial !== 'all') setFloor(initial);
-  }
-
   let meshCount = 0, lineCount = 0;
   for (const root of roots) root.traverse((o) => {
     if (o.isMesh) meshCount++;
@@ -92,29 +116,41 @@ export function attachInteriorExtension({
     return n;
   }
 
+  const fitStats = {
+    floors: floorsPart.stats,
+    b1: b1Part?.stats || null,
+    hostTopY: roofTopY,
+  };
   if (typeof document !== 'undefined' && document.body) {
     document.body.dataset.interiorStats = JSON.stringify({
-      meshes: meshCount, lines: lineCount, b1: !!b1Root, floors: 8,
+      meshes: meshCount, lines: lineCount, b1: !!b1Part, floors: 8,
+      layered, softened: softened.length,
     });
+    document.body.dataset.interiorFit = JSON.stringify(fitStats);
   }
 
   return {
     roots,
-    stats: { meshes: meshCount, lines: lineCount, b1: !!b1Root, floors: 8 },
+    stats: { meshes: meshCount, lines: lineCount, b1: !!b1Part, floors: 8 },
+    fitStats,
     setFloor,
     visibleCount,
     get floor() { return current; },
     detach() {
-      observer?.disconnect();
-      if (xrayOn) model.setShellCut(null);
+      // 不再无条件 setShellCut(null)：剖切状态由 planApp 单一持有，
+      // 卸载室内层不应抹掉用户手动开的剖切。
+      for (const s of softened) { s.obj.material = s.orig; s.soft.dispose(); }
+      softened.length = 0;
       for (const root of roots) {
         scene.remove(root);
-        root.traverse((o) => {
-          o.geometry?.dispose?.();
-          // 材质由 buildInterior 内部按组合批共享，随模块 GC 释放即可
-        });
+        root.traverse((o) => { o.geometry?.dispose?.(); });
       }
       roots.length = 0;
+      if (typeof document !== 'undefined' && document.body) {
+        delete document.body.dataset.interiorFloor;
+        delete document.body.dataset.interiorVisible;
+        delete document.body.dataset.interiorFit;
+      }
     },
   };
 }

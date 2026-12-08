@@ -34,7 +34,7 @@ import { addPlanEscalators } from './planEscalators.js';
 import { addPlanEntrance } from './planEntrance.js';
 import { addPlanLifts } from './planLifts.js';
 import { createPlanLiftRide } from './planLiftRide.js';
-import { attachInteriorExtension } from './showcase/interiorAttach.js';
+import { attachInteriorExtension, setInteriorRoofView } from './showcase/interiorAttach.js';
 import { buildCrowdMatchingGeometry } from './crowdMatchingGeometry.js';
 import { createCrowdMatchingPanel } from './crowdMatchingPanel.js';
 
@@ -288,6 +288,9 @@ function applyShellCut() {
     const floorY = model.floors.find((f) => f.id === currentFloor)?.y ?? 0;
     model.setShellCut(shellCut ? floorY : floorY + FLOOR_H);
   }
+  // 室内展示态只掀屋顶盖板；setShellCut() 会把 roof.visible 改回 true，
+  // 因此必须在它之后重设一次。四墙 / facade / massing / 裁剪平面一律不动。
+  if (interiorViewOn) setInteriorRoofView(model, true);
   if (ui.cutBtn) {
     ui.cutBtn.textContent = shellCut ? '关闭剖切' : '剖切外壳';
     ui.cutBtn.setAttribute('aria-pressed', String(shellCut));
@@ -318,9 +321,11 @@ function setFloor(floorId, { fromButton = true, preservePose = false } = {}) {
   const name = floorId === 'all' ? '全部楼层' : floorId.toUpperCase();
   if (fromButton) setMessage(`已切到 <strong>${name}</strong>${viewMode === 'firstPerson' ? '（第一人称，WASD 走动）' : ''}`);
   showcase?.setFloor(floorId);   // 呈现层细节按楼层显隐，避免跨层悬空
+  interior?.setFloor(floorId);   // 室内层同一状态源派发，不再各自监听 .active
 }
 
-let interior = null;   // 室内空间可选扩展层句柄；默认 null（不加载）
+let interior = null;          // 室内空间可选扩展层句柄；默认 null（不加载）
+let interiorViewOn = false;   // 展示态：只掀屋顶盖板，不改其他剖切状态
 
 function highlightFloorButton(floorId) {
   if (!ui.floorBar) return;
@@ -990,40 +995,74 @@ async function init() {
   bindUI();
 
   // 室内空间可选扩展层：默认关闭，不改变作品交付范围。
-  // ?scinterior=1 → 1F–8F 空间构件；?scinterior=all → 再加 B1 食光里与地铁进场动线。
-  // 自带楼层联动与 detach()，不改 setFloor / 数据文件 / 导航节点 / 渲染循环。
-  // 复用上方呈现层已声明的 scParams（两层共用同一个 URL 参数对象）。
+  // ?scinterior=1 → 1F–8F；?scinterior=all → 再加 B1 食光里与地铁进场动线。
+  // 挂载前用 interiorFit.js 按宿主真实 unit 体块 / 逐层中庭 / 轮廓裁切示意数据：
+  // 嵌实体 / 楼外 / 跨层 / 双套门头 全部归零，采光顶抬到屋面之上。
+  // 开启后只掀屋顶盖板（四墙 + 塔楼体量保留），内部可见且亮窗不悬空。
+  // 静态 import：单文件压成 IIFE 时动态 import 的 chunk 会静默失效。
   const scInterior = scParams.get('scinterior');
-  if (scInterior === '1' || scInterior === 'all') {
-    // 静态 import：build-single-file.mjs 用 rolldown 二次压成 IIFE 时，
-    // 动态 import 的 chunk 会因 import.meta 被替换而加载失败，离线单文件里
-    // 室内开关会静默失效。默认态不创建任何对象，开销仍接近零。
+  const scNight = scParams.get('scnight') === '1';
+  if (!scParams.has('sc0') && (scInterior === '1' || scInterior === 'all')) {
     interior = attachInteriorExtension({
       scene, model,
       includeB1: scInterior === 'all',
-      xray: scParams.get('scxray') === '1',
+      night: scNight,
     });
+    interiorViewOn = true;
+    setInteriorRoofView(model, true);
     interior.setFloor(currentFloor);
-    window.__interior = interior;   // 只读验收钩子（stats / setFloor / detach），正式版可删
+    window.__interior = interior;   // 只读验收钩子（stats / fitStats / setFloor / detach）
+  }
+  // ?scxray=1 保持兼容：单独掀顶，不改变宿主其他剖切状态。
+  if (!scParams.has('sc0') && scParams.get('scxray') === '1') {
+    interiorViewOn = true;
+    setInteriorRoofView(model, true);
   }
 
   frameAll();
 
-  // 取证便利参数（与室内层开关无关）：
+  // 取证 / 演示便利参数：
   //   ?scfloor=f7        直达指定楼层
-  //   ?scview=atrium     在已验证的总览机位上拉近看中庭（连桥 / 采光顶 / 电梯井 / 飞天梯）
+  //   ?scview=atrium     在已验证的总览机位上拉近看屋顶与穹顶
+  //   ?scview=inside     钻到主中庭洞口上方俯视，看逐层回廊 / 连桥 / 飞天梯
+  //   ?scview=lookup     站在中庭底部仰视穹顶与层层回廊
+  //   室内展示态开启且未指定视角时，自动采用 inside，让开关真的「展示内部」。
   const scView = scParams.get('scview');
-  if (scView === 'atrium') {
+  const scFloor = scParams.get('scfloor');
+  const atrium8 = (() => {
+    const f8 = model.floors?.find((f) => f.id === 'f8') || model.floors?.at?.(-1);
+    const a = f8?.atriums?.find((x) => x.primary) || f8?.atriums?.[0];
+    if (!a?.poly?.length) return null;
+    const xs = a.poly.map((p) => p[0]);
+    const zs = a.poly.map((p) => p[1]);
+    return {
+      cx: (Math.min(...xs) + Math.max(...xs)) / 2,
+      cz: (Math.min(...zs) + Math.max(...zs)) / 2,
+    };
+  })();
+  const wantInside = scView === 'inside' || (!!interior && !scView && !scFloor);
+  if (atrium8 && (wantInside || scView === 'lookup')) {
+    const { cx, cz } = atrium8;
+    if (scView === 'lookup') {
+      camera.position.set(cx + 1.5, 2.2, cz + 3.5);
+      orbit.target.set(cx, 28, cz);
+    } else {
+      // 机位按真实中庭洞口计算，不写死：屋面之上略倾俯视，视线穿过已掀开的
+      // 屋顶落进中庭，能看到各层回廊边缘、跨街连桥、飞天梯与长条采光顶。
+      camera.position.set(cx + 26, 44, cz + 30);
+      orbit.target.set(cx, 13, cz);
+    }
+    orbit.update();
+  } else if (scView === 'atrium') {
     // 不写死坐标：自定义机位容易正好落在某层楼板平面上，只看到楼板剖面。
     // 从 frameAll() 已验证的机位向目标插值拉近，视角一定有效。
     camera.position.lerp(orbit.target, 0.42);
     orbit.update();
-  } else {
-    const scFloor = scParams.get('scfloor');
-    if (scFloor) setTimeout(() => {
-      document.querySelector(`[data-floor="${scFloor}"]`)?.click();
-    }, 80);
   }
+  // ?scview=all 保持 frameAll() 的总览机位，不做额外处理。
+  if (scFloor) setTimeout(() => {
+    document.querySelector(`[data-floor="${scFloor}"]`)?.click();
+  }, 80);
 
   if (ui.badge) {
     const units = plans.reduce((s, p) => s + p.plan.blocks.filter((b) => b.kind === 'unit').length, 0);
