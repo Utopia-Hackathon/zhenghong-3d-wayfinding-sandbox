@@ -76,15 +76,19 @@
 
 | 项 | 结果 |
 | --- | --- |
-| `scripts/check-shopfront-realism.mjs` | **149 铺位 / 4385 部件全过**：业态分档正确、`d` 不越界、部件不超面宽、世界坐标不越轮廓、L1 无品牌字、现场照槽位已登记 |
-| `check-interior-overlap.mjs` / `check-atrium-escalators.mjs` | 全过（示意层与扶梯未改，回归无冲突） |
+| `scripts/check-shopfront-realism.mjs` | **L1 149 铺位 / 4385 部件全过**：业态分档正确、`d∈[0.02,1.0]` 不钻实体、部件不超面宽、世界坐标不越轮廓；**L2** 照片框 298 个候选全部收紧到「照片区域之外」（左右立柱在面宽外、上楣 y>2.575、基座 y<0.125、全部 d>0.12）；**L3** 字标 23 个全部来自 `names.json` 白名单、`navigable:false`；**8/8 层** `?scview=shop` 机位有效 |
+| `check-interior-overlap.mjs` / `check-atrium-escalators.mjs` | 全过（示意层与扶梯未改，回归无冲突：988/988 落在空区、11 组扶梯全在真实开洞内） |
 | 单测 | 47 / 47 |
 | 引擎契约 | PASS 20 / FAIL 0 |
 | assets / stores | `[OK]` |
 | `npm run build` | 退出 0，单文件 4.5 MB `file://` 可开 |
-| 7 状态 headless 截图 | **0 未捕获异常**；默认态 `roofVisible=true` 零回归；`?scview=shop` 新增取证机位（按 frontage 真实面宽自适应距离、只挑朝内铺位） |
+| headless 截图（L1 7 状态 + L2/L3 8+6 状态） | **0 未捕获异常**；默认态 `roofVisible=true` 零回归 |
 
-**A/B 实拍结论**：同一个 F8 餐饮铺位，`?scshop0=1` 是「全楼统一的黑玻璃盒子 + 细竖梃」；L1 是「深红整片门头 + 竖向格栅 + 开放门洞 + 店内圆桌暖光」，与 `banu-hotpot-1.jpg` 现场形态一致。F2 是「深色门头横带 + 分格玻璃 + 货架剪影」，与 `atrium-overhead.jpg` 的白色挑板夹深色门头一致。
+**运行时三态读数**（`document.body.dataset.shopfrontRealism.stats`）：149 铺位 = **32 现场照 / 24 有店名无照 / 93 无依据无字**，字标 24 个、3821 个实例，与门禁静态口径自洽。中途修过一处真问题：字标规划最初用静态 manifest 判「有没有照片」，与门脸几何用 `model` 世界坐标判定的口径不同源，导致字标 41 个而三态只有 24 个 named；改为把运行时的 `hasPhoto` 传进 `planSignage()` 后收敛到 24/24。
+
+**取证机位**：`pickShopView()` 是纯数据层（门禁与浏览器同源），按真实 `plan.blocks` 计算候选点，要求相机不落在 `unit` 实体内、相机→门脸的视线不穿实体、不越楼体 bbox，并把相机置于本层楼板之上（层高 4m，+6.2m）斜俯。修过一次硬 bug：最初指定 `scshopblock=b011`（外墙铺位）时相机被整片 slab 包住，截图是一整片纯色墙。
+
+**A/B 实拍结论**：同一个 F8 餐饮铺位，`?scshop0=1` 是「全楼统一的黑玻璃盒子 + 细竖梃」；终版是「深红整片门头 + 竖向格栅 + 开放门洞 + 发光字 + 店内圆桌暖光」，与 `banu-hotpot-1.jpg` 现场形态一致。F2 的白色厚石材框只加在照片之外，`SANDRO` / `ECCO` 现场门头照完整保留；F1 是「厚边框 + 发光方格灯箱矩阵 + 落地玻璃 + 双开门 + 货架剪影」，与 `1f-coach-hd.jpg`、`f1-corridor-brands.webp` 一致。六宫格对比板见 [`docs/evidence/shopfront-realism-1209/`](evidence/shopfront-realism-1209/)。
 
 ## 六、取证机位
 
@@ -94,12 +98,36 @@
 - `?scview=shop&scshop0=1` 同机位 A/B 回退
 - 机位只按 `plan.blocks` 的真实 frontage 计算（面宽、法向、层高同源），不写死坐标
 
-## 七、PR2 待做（L2 + L3）
+**机位边界（如实标注）**：默认机位（不指定 `scshopblock`）效果最佳。`b011` 这类**外墙铺位**因门脸朝楼外，斜俯机位会看到本层楼板顶面与周边铺位，无法正对该门脸——这是取证机位的几何限制，不是模型缺陷；模型本身在默认机位、F2 现场照铺位、F1 样板铺位均已逐张核对。
 
-1. **L2 照片级门头**：29 个 `storefrontTextureManifest` 槽位的现场裁切图加门框厚度、灯箱自发光、玻璃分层、浅景深橱窗贴片；**23 条 `posVerified=false` 保持原标注**，不升级成 verified。
-2. **L3 品牌字标**：60 个 `names.json` 有店名的块 + manifest 的品牌名，按楼层色系加发光字灯箱；名字只取已有数据，不新造；背景铺位仍不可点击、不进 `stores.json`。
-3. 逐铺位核对 `docs/BACKDROP_BRANDS.md` 白名单，出「有照 / 有牌 / 无依据」三态清单。
-4. 重拍演示片门脸章节；目标 GPU 上复跑 A01–A11 / A13 与帧率。
+## 七、PR2 已完成（L2 + L3）
+
+**L2 · 现场照片铺位的嵌入式厚框**：宿主 `planStorefronts.js` 的照片对象实测口径是
+`PlaneGeometry(edge.length-0.14, 2.45)`、中心 `y = ground+1.35`（覆盖 `y∈[0.125, 2.575]`）、
+朝外 `d=0.12`，另有 `plan-shop-sign` 文字招牌在 `ground+2.9`。因此 L2 **只在照片区域之外**加构件：
+左右厚石材立柱放在面宽外侧（`|t| = L/2+0.02`）、上楣/檐线/筒灯在 `y>2.575`、基座/底灯/踢脚在
+`y<0.125`，且全部 `d>0.12`。**不加招牌板、玻璃、店内贴片、格栅**——那些会盖掉真素材。
+形态依据仍是 COACH / ARC'TERYX 现场照的厚边框 + 上檐灯 + 圆筒射灯。
+门禁逐部件断言「不在照片高度带内压到照片宽度内」，298 个候选部件已全部收紧到安全标高。
+
+**L3 · 品牌字标**：只给「`names.json` 有店名」且「运行时没有现场照片」的铺位上发光字。
+字标 Canvas 用暖白（零售/轻奢）、冷白（3C）、金色（餐饮）三层发光晕，附楼层业态小字；
+`navigable: false`、`verified: false`、不可点击、不弹店卡、不进 `stores.json`。
+名字全部来自 `names.json` 白名单（门禁逐个断言），**不新造品牌**；
+23 条 manifest 的 `posVerified=false` 启发式落位仍只走照片通道，**不升级分级**。
+
+**三态清单**（静态 manifest 口径，149 铺位）：有现场照 **18** / 有店名无照 **23** / 无依据无字 **108**。
+运行时照片键集合来自 `model` 的 `plan-storefront-photo` 与 `plan-f8-storefront-photo`
+（含 F8 样板层，共 32 个），比静态 29 槽位略多，运行时字标数会少几个，属口径差异，已在门禁注明。
+按楼层字标：F4=1 / F5=1 / F6=4 / F7=4 / F8=13。
+
+**逐铺位白名单核对**遵守 `docs/BACKDROP_BRANDS.md` / D011 §4：背景铺位不进 `stores.json`、
+不加 textureManifest 槽位、不可点击、不弹店卡、不触发导航；没有依据的 108 个铺位维持无字门脸。
+
+**PR2 新增门禁**：`check-shopfront-realism.mjs` 校验照片框不压真素材、字标全在白名单、
+三态存在「无依据无字」铺位（防止给全部铺位编字）、`planSignage` 与 `navigable:false` 存在。
+
+**仍待做**：重拍演示片门脸章节；目标 GPU 上复跑 A01–A11 / A13 与帧率。
 
 ## 八、仍未完成 / 待 owner
 

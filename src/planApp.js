@@ -30,7 +30,7 @@ import { matchStoreToBlock, planShopBlocks } from './planNavigation.js';
 import navigation from '../data/plans/NAVIGATION.json';
 import { applyVisualUpgrade } from './visualUpgrade.js';
 import { attachShowcase } from './showcase/attach.js';
-import { planShopfronts } from './showcase/shopfrontRealism.js';
+import { pickShopView } from './showcase/shopfrontRealism.js';
 import { addPlanEscalators } from './planEscalators.js';
 import { addPlanEntrance } from './planEntrance.js';
 import { addPlanLifts } from './planLifts.js';
@@ -1077,29 +1077,16 @@ async function init() {
     orbit.target.set(southAtrium.cx, 24, southAtrium.cz);
     orbit.update();
   } else if (scView === 'shop') {
-    // 只按真实 plan.blocks 的 frontage 定位，不写死坐标：面宽、法向、层高全部同源。
-    const wantFloor = scParams.get('scshopfloor') || 'f8';
-    const wantBlock = scParams.get('scshopblock');
-    const all = planShopfronts(plans, align);
-    // 默认挑无店名铺位（一般没有现场门头照），A/B 时才看得到程序化精细门脸；
-    // 指定 scshopblock 可正对某个具体铺位（含现场照铺位）。
-    // 只挑「法向朝楼体内」的铺位（中庭 / 走廊侧）：外墙铺位从楼外看会被
-    // 外壳墙挡住，取不到有效画面。判据 (mx,mz)·(nx,nz) < 0，纯几何、不写死坐标。
-    const inward = (x) => x.fr.mx * x.fr.nx + x.fr.mz * x.fr.nz < 0;
-    const s0 = (wantBlock && all.find((x) => x.floor === wantFloor && x.id === wantBlock))
-           || all.find((x) => x.floor === wantFloor && !x.name && inward(x))
-           || all.find((x) => x.floor === wantFloor && inward(x))
-           || all.find((x) => x.floor === wantFloor);
-    if (s0) {
-      setFloor(s0.floor, { fromButton: false, preservePose: true });
-      const { fr, y, L } = s0;
-      // 距离按面宽自适应，带一点横向偏移产生商业摄影式透视，不是贴脸正视。
-      const dist = Math.max(9, L * 1.12);
-      const skew = dist * 0.08;
-      camera.position.set(
-        fr.mx + fr.nx * dist + fr.ux * skew, y + 2.05,
-        fr.mz + fr.nz * dist + fr.uz * skew);
-      orbit.target.set(fr.mx + fr.nx * 0.35, y + 2.05, fr.mz + fr.nz * 0.35);
+    // 机位由纯数据层 pickShopView() 决定：相机候选点若落在同层 unit 实体块内
+    // 就换铺位，避免指定外墙铺位时相机卡进墙里、截图变成一整片纯色。
+    const picked = pickShopView(plans, align, {
+      floor: scParams.get('scshopfloor') || 'f8',
+      block: scParams.get('scshopblock') || undefined,
+    });
+    if (picked) {
+      setFloor(picked.shop.floor, { fromButton: false, preservePose: true });
+      camera.position.set(...picked.camera);
+      orbit.target.set(...picked.target);
       orbit.update();
     }
   } else if (scView === 'atrium') {
