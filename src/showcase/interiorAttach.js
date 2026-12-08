@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { ZH_INTERIOR_FLOORS, ZH_INTERIOR_B1, buildInterior } from './interior.js';
 import { fitInteriorData, hostContextFromModel } from './interiorFit.js';
 import { applyRenderLayers } from './renderLayers.js';
+import { buildAtriumEscalators } from './atriumEscalators.js';
 
 /** 宿主楼层 id（f1…f8 / all）→ 数据楼层标记（1F…8F / null） */
 function mapFloor(id) {
@@ -61,6 +62,13 @@ export function attachInteriorExtension({
   const floorsPart = add(ZH_INTERIOR_FLOORS, 'FLOORS');
   const b1Part = includeB1 ? add(ZH_INTERIOR_B1, 'B1') : null;
 
+  // v5：按仓库内 8 张逐层导览牌现场实拍，给次中庭 / 其它较大开洞补示意级扶梯。
+  // 主中庭跳过（宿主已有两组真飞天梯），自动避开宿主 9 组真扶梯，不写导航数据。
+  // 与室内层共用同一 roots，因此楼层联动 / 渲染层级 / detach 全部自动生效。
+  const atriumEsc = buildAtriumEscalators(THREE, model);
+  scene.add(atriumEsc.root);
+  roots.push(atriumEsc.root);
+
   // 与呈现层共用同一张渲染层级表：玻璃 10 / 线 20 / 发光 30，透明不写深度，
   // 避免三套透明面在真机上互相闪烁或遮挡。
   const layered = applyRenderLayers(roots);
@@ -84,6 +92,10 @@ export function attachInteriorExtension({
     if (o.isMesh && String(o.name || '').includes('/streetroof/')) soften(o, 0.20);
   });
 
+  // 楼层标签两种写法：室内层数据用 '7F'，宿主 model.floors 用 'f7'。
+  // 示意扶梯按宿主 id 生成，这里统一归一，否则单层态会把它们全部隐藏。
+  const normFloor = (f) => /^f(\d+)$/.test(String(f))
+    ? `${String(f).slice(1)}F` : String(f);
   let current = 'all';
   function setFloor(floorId) {
     current = floorId || 'all';
@@ -92,7 +104,7 @@ export function attachInteriorExtension({
       root.traverse((o) => {
         if (!o.isMesh && !o.isLineSegments) return;
         const f = o.userData?.floor;
-        o.visible = target === null || !f || f === 'ALL' || f === target;
+        o.visible = target === null || !f || f === 'ALL' || normFloor(f) === target;
       });
     }
     if (typeof document !== 'undefined' && document.body) {
@@ -125,13 +137,16 @@ export function attachInteriorExtension({
     document.body.dataset.interiorStats = JSON.stringify({
       meshes: meshCount, lines: lineCount, b1: !!b1Part, floors: 8,
       layered, softened: softened.length,
+      atriumEscalators: atriumEsc.stats,
     });
     document.body.dataset.interiorFit = JSON.stringify(fitStats);
+    document.body.dataset.atriumEscalators = JSON.stringify(atriumEsc.stats);
   }
 
   return {
     roots,
-    stats: { meshes: meshCount, lines: lineCount, b1: !!b1Part, floors: 8 },
+    stats: { meshes: meshCount, lines: lineCount, b1: !!b1Part, floors: 8,
+      atriumEscalators: atriumEsc.stats },
     fitStats,
     setFloor,
     visibleCount,
@@ -150,6 +165,7 @@ export function attachInteriorExtension({
         delete document.body.dataset.interiorFloor;
         delete document.body.dataset.interiorVisible;
         delete document.body.dataset.interiorFit;
+        delete document.body.dataset.atriumEscalators;
       }
     },
   };

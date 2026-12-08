@@ -233,6 +233,12 @@ function classify(item, ctx, isLine = false) {
 
   if ((g === 'street' || g === 'food') && DUP_MATERIALS.has(m)) return { keep: false, why: 'dup' };
 
+  // v5：示意层自带的两段「飞天梯」与宿主 NAVIGATION.json 的 long-escalator-4-6 /
+  // long-escalator-6-8（现场照片记录）同在主中庭、同一高度带，中心距仅 1.26 m，
+  // 同框会读成扶梯重影。保留宿主真扶梯，剔除示意层 fly（6 面片 / 222 线 / 2 标签）。
+  // 公开资料（天霸设计 / 搜狐开业一周年）也只确认两部飞天梯：4F→6F、6F→8F。
+  if (g === 'fly') return { keep: false, why: 'dupFly' };
+
   const hull = isB1 ? ctx.hull : (ctx.floors.find((f) => f.id === fid)?.hull || ctx.hull);
   if (!pointInPolygon(cx, cz, hull)) return { keep: false, why: 'outside' };
 
@@ -322,7 +328,7 @@ export function fitInteriorData(data, ctx, opts = {}) {
   const fullCtx = { ...ctx, topY: roofTopY };
   const doRelocate = opts.relocate !== false;
   const stats = {
-    faces: 0, kept: 0, solid: 0, outside: 0, cross: 0, dup: 0, b1Above: 0,
+    faces: 0, kept: 0, solid: 0, outside: 0, cross: 0, dup: 0, dupFly: 0, b1Above: 0,
     lines: 0, linesKept: 0, labels: 0, labelsKept: 0, relocated: 0,
   };
 
@@ -359,6 +365,7 @@ export function fitInteriorData(data, ctx, opts = {}) {
   const labels = [];
   for (const t of (data.labels || [])) {
     stats.labels++;
+    if (t.g === 'fly') continue;   // 与 faces 同步剔除示意飞天梯标签
     const p = t.p;
     if (!Array.isArray(p) || p.length !== 3) { labels.push(t); stats.labelsKept++; continue; }
     const c = classify({ p: [p], g: t.g, f: t.f, m: t.m }, fullCtx, true);
@@ -375,7 +382,7 @@ export function fitInteriorData(data, ctx, opts = {}) {
 
 /** 门禁用：统计原始 / 变换后数据里仍有多少冲突面片（精确多边形相交）。 */
 export function checkInteriorOverlap(data, ctx) {
-  const out = { total: 0, solid: 0, outside: 0, cross: 0, dup: 0, b1Above: 0, clean: 0 };
+  const out = { total: 0, solid: 0, outside: 0, cross: 0, dup: 0, dupFly: 0, b1Above: 0, clean: 0 };
   for (const f of (data.faces || [])) {
     out.total++;
     const c = classify(f, ctx, false);

@@ -1026,6 +1026,7 @@ async function init() {
   //   ?scview=atrium     在已验证的总览机位上拉近看屋顶与穹顶
   //   ?scview=inside     钻到主中庭洞口上方俯视，看逐层回廊 / 连桥 / 飞天梯
   //   ?scview=lookup     站在中庭底部仰视穹顶与层层回廊
+  //   ?scview=south      对准南侧次中庭，看逐层导览牌对应的次中庭扶梯
   //   室内展示态开启且未指定视角时，自动采用 inside，让开关真的「展示内部」。
   const scView = scParams.get('scview');
   const scFloor = scParams.get('scfloor');
@@ -1035,6 +1036,18 @@ async function init() {
     if (!a?.poly?.length) return null;
     const xs = a.poly.map((p) => p[0]);
     const zs = a.poly.map((p) => p[1]);
+    return {
+      cx: (Math.min(...xs) + Math.max(...xs)) / 2,
+      cz: (Math.min(...zs) + Math.max(...zs)) / 2,
+    };
+  })();
+  // 南侧次中庭：按 f7 的非主中庭真实多边形计算，不写死坐标
+  const southAtrium = (() => {
+    const f7 = model.floors?.find((f) => f.id === 'f7') || model.floors?.at?.(-1);
+    const a = f7?.atriums?.find((x) => !x.primary);
+    if (!a?.poly?.length) return null;
+    const xs = a.poly.map((q) => q[0]);
+    const zs = a.poly.map((q) => q[1]);
     return {
       cx: (Math.min(...xs) + Math.max(...xs)) / 2,
       cz: (Math.min(...zs) + Math.max(...zs)) / 2,
@@ -1052,6 +1065,13 @@ async function init() {
       camera.position.set(cx + 26, 44, cz + 30);
       orbit.target.set(cx, 13, cz);
     }
+    orbit.update();
+  } else if (scView === 'south' && southAtrium) {
+    // 直达「次中庭所在层的单层俯视」：只有本层楼板，洞口与扶梯无遮挡。
+    // preservePose 让自定义机位不被 frameFloor 覆盖。
+    setFloor('f7', { fromButton: false, preservePose: true });
+    camera.position.set(southAtrium.cx + 12, 40, southAtrium.cz + 16);
+    orbit.target.set(southAtrium.cx, 24, southAtrium.cz);
     orbit.update();
   } else if (scView === 'atrium') {
     // 不写死坐标：自定义机位容易正好落在某层楼板平面上，只看到楼板剖面。
