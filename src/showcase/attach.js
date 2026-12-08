@@ -91,8 +91,10 @@ export function attachShowcase({ scene, renderer, camera, model, plans, align, o
   scene.environmentIntensity = 0.72;
 
   // ③ 按真实平面生成细节构件
+  // 中庭中心 / 半轴 / 屋顶标高不再写死：buildShowcaseDetails 直接从
+  // model.floors 的 8F 主中庭真实多边形与 bounds.topY 取，避免固定椭圆
+  // 与逐层形状不同的洞口错位（旧常量 9.02 / 15.18 / 6.47 / 6.34 已废弃）。
   const { root, shopInfo, counts } = buildShowcaseDetails(model, M, plans, align, {
-    atriumX: 9.02, atriumZ: 15.18, atriumRx: 6.47, atriumRz: 6.34, roofY: 32,
     skipSite: noSite,
   });
 

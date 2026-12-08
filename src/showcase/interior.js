@@ -60,7 +60,17 @@ export function buildInterior(THREE, data, opts) {
     const key = f.g + '|' + (f.f || 'ALL') + '|' + f.m;
     (buckets[key] || (buckets[key] = {g:f.g, f:f.f||'ALL', m:f.m, pos:[], lit:[]}));
     const b = buckets[key];
-    const p = f.p;
+    // 数据里的 s 原本是示意级缩放（0.934~1.05），整量施加会明显改变构件尺寸。
+    // 这里收敛成 ±0.5% 以内的共面微偏移：足以错开与宿主门头 / 栏板的 z-fighting，
+    // 又不破坏配准后的位置（fitInteriorData 的中心点判定不受影响）。
+    const raw = f.p;
+    let ax = 0, ay = 0, az = 0;
+    for (const q of raw) { ax += q[0]; ay += q[1]; az += q[2]; }
+    ax /= raw.length; ay /= raw.length; az /= raw.length;
+    const sEff = typeof f.s === 'number' ? 1 + (f.s - 1) * 0.12 : 1;
+    const p = sEff === 1 ? raw : raw.map(([x, y, z]) => [
+      ax + (x - ax) * sEff, ay + (y - ay) * sEff, az + (z - az) * sEff,
+    ]);
     for (let i = 1; i + 1 < p.length; i++) {
       for (const q of [p[0], p[i], p[i+1]]) b.pos.push(q[0], q[1], q[2]);
     }

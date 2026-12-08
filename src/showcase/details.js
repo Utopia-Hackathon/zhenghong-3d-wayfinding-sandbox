@@ -357,7 +357,7 @@ function buildDome(root, M, cx, cz, rx, rz, baseY) {
 /* ══════════════════════════════════════════════════════════════
    5. 垂吊美陈 / 绿植 / 观景盒 / 互动平台
    ══════════════════════════════════════════════════════════════ */
-function buildFeatures(root, M, cx, cz) {
+function buildFeatures(root, M, cx, cz, model) {
   // 贯穿中庭的垂吊（只在总览）
   const hang = new THREE.Group(); hang.name = 'FEATURES/HANGING'; hang.userData.allOnly = true;
   const linePos = [], drops = [];
@@ -392,7 +392,18 @@ function buildFeatures(root, M, cx, cz) {
 
   // 正弘之眼（7F）
   const eye = new THREE.Group(); eye.name = 'FEATURES/EYE'; eye.userData.floor = 'f7';
-  const ex = cx, ey = 24 + 1.75, ez = cz + 7.2;
+  // 旧落点 cz+7.2 ≈ 22.4 正好压在室内扩展 7F 步行街（z 21.7–28）上。
+  // 改贴 7F 主中庭真实洞口的北侧内沿（+z 为南），既露得出来也不与街道重叠。
+  const f7 = (model.floors || []).find((f) => f.id === 'f7');
+  const a7 = f7?.atriums?.find((a) => a.primary) || f7?.atriums?.[0];
+  let ex = cx, ez = cz;
+  if (a7?.poly?.length) {
+    const xs = a7.poly.map((p) => p[0]);
+    const zs = a7.poly.map((p) => p[1]);
+    ex = (Math.min(...xs) + Math.max(...xs)) / 2;
+    ez = Math.min(...zs) + 1.6;
+  }
+  const ey = 24 + 1.75;
   const box = new THREE.Mesh(new THREE.BoxGeometry(7.4, 3.1, 2.5), M.railGlass);
   box.position.set(ex, ey, ez); eye.add(box);
   const frame = new THREE.LineSegments(
@@ -513,14 +524,26 @@ function buildTowerWindows(root, M, model) {
    ══════════════════════════════════════════════════════════════ */
 export function buildShowcaseDetails(model, M, plans, align, opts = {}) {
   const root = new THREE.Group(); root.name = 'SHOWCASE_DETAILS';
-  const cx = opts.atriumX ?? 9.02, cz = opts.atriumZ ?? 15.18;
-  const rx = opts.atriumRx ?? 6.47, rz = opts.atriumRz ?? 6.34;
-  const roofY = opts.roofY ?? 32;
+  // 以 8F 主中庭真实洞口为准：穹顶 / 垂吊 / 平台 / 观景盒都盖在它上面。
+  // 每层洞口形状不同，旧的固定椭圆（9.02 / 15.18 / 6.47 / 6.34）会伸进实体
+  // 楼板或在洞口边缘留空档，这里改为按宿主 model 计算。
+  const f8 = (model.floors || []).find((f) => f.id === 'f8') || model.floors?.at(-1);
+  const a8 = f8?.atriums?.find((a) => a.primary) || f8?.atriums?.[0];
+  let cx = 9.02, cz = 15.18, rx = 6.47, rz = 6.34;
+  if (a8?.poly?.length) {
+    const xs = a8.poly.map((p) => p[0]);
+    const zs = a8.poly.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const z0 = Math.min(...zs), z1 = Math.max(...zs);
+    cx = (x0 + x1) / 2; cz = (z0 + z1) / 2;
+    rx = Math.max(2, (x1 - x0) / 2); rz = Math.max(2, (z1 - z0) / 2);
+  }
+  const roofY = model.bounds?.topY ?? opts.roofY ?? 32;
 
   const shopInfo = buildShopfronts(root, M, plans, align);
   buildAtriumDetails(root, M, model);
   buildDome(root, M, cx, cz, rx, rz, roofY);
-  buildFeatures(root, M, cx, cz);
+  buildFeatures(root, M, cx, cz, model);
   buildTowerWindows(root, M, model);
   if (!opts.skipSite) buildSite(root, M, model.bounds);
   return { root, shopInfo, counts: countObjects(root) };

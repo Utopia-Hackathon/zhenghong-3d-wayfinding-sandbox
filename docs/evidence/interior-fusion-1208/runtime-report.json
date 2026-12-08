@@ -1,0 +1,142 @@
+[
+  {
+    "name": "a01_default",
+    "ready": true,
+    "state": {
+      "url": "",
+      "floor": "all",
+      "zhGroups": 0,
+      "zhVisibleGroups": 0,
+      "towerWin": 1,
+      "towerWinVisible": 1,
+      "showcaseRoots": 1,
+      "roofVisible": true,
+      "massingVisible": null,
+      "facadeVisible": null,
+      "interiorFit": null,
+      "interiorStats": null,
+      "interiorVisible": null,
+      "bodyBg": "rgb(15, 23, 42)"
+    }
+  },
+  {
+    "name": "a02_interior_nocut",
+    "ready": true,
+    "state": {
+      "url": "?scinterior=1",
+      "floor": "all",
+      "zhGroups": 1,
+      "zhVisibleGroups": 1,
+      "towerWin": 1,
+      "towerWinVisible": 1,
+      "showcaseRoots": 1,
+      "roofVisible": false,
+      "massingVisible": null,
+      "facadeVisible": null,
+      "interiorFit": "{\"floors\":{\"faces\":1419,\"kept\":747,\"solid\":303,\"outside\":1,\"cross\":0,\"dup\":368,\"b1Above\":0,\"lines\":737,\"linesKept\":550,\"labels\":18,\"labelsKept\":18},\"b1\":null,\"hostTopY\":32}",
+      "interiorStats": "{\"meshes\":71,\"lines\":41,\"b1\":false,\"floors\":8}",
+      "interiorVisible": "112",
+      "bodyBg": "rgb(15, 23, 42)"
+    }
+  },
+  {
+    "name": "a03_interior_f7",
+    "ready": true,
+    "state": {
+      "url": "?scinterior=1&scfloor=f7",
+      "floor": "f7",
+      "zhGroups": 1,
+      "zhVisibleGroups": 1,
+      "towerWin": 1,
+      "towerWinVisible": 0,
+      "showcaseRoots": 1,
+      "roofVisible": false,
+      "massingVisible": null,
+      "facadeVisible": null,
+      "interiorFit": "{\"floors\":{\"faces\":1419,\"kept\":747,\"solid\":303,\"outside\":1,\"cross\":0,\"dup\":368,\"b1Above\":0,\"lines\":737,\"linesKept\":550,\"labels\":18,\"labelsKept\":18},\"b1\":null,\"hostTopY\":32}",
+      "interiorStats": "{\"meshes\":71,\"lines\":41,\"b1\":false,\"floors\":8}",
+      "interiorVisible": "10",
+      "bodyBg": "rgb(15, 23, 42)"
+    }
+  },
+  {
+    "name": "a04_night_interior",
+    "ready": true,
+    "state": {
+      "url": "?scnight=1&scinterior=1&scview=atrium",
+      "floor": "all",
+      "zhGroups": 1,
+      "zhVisibleGroups": 1,
+      "towerWin": 1,
+      "towerWinVisible": 1,
+      "showcaseRoots": 1,
+      "roofVisible": false,
+      "massingVisible": null,
+      "facadeVisible": null,
+      "interiorFit": "{\"floors\":{\"faces\":1419,\"kept\":747,\"solid\":303,\"outside\":1,\"cross\":0,\"dup\":368,\"b1Above\":0,\"lines\":737,\"linesKept\":550,\"labels\":18,\"labelsKept\":18},\"b1\":null,\"hostTopY\":32}",
+      "interiorStats": "{\"meshes\":71,\"lines\":41,\"b1\":false,\"floors\":8}",
+      "interiorVisible": "112",
+      "bodyBg": "rgb(15, 23, 42)"
+    }
+  },
+  {
+    "name": "a05_sc0_interior",
+    "ready": true,
+    "state": {
+      "url": "?sc0=1&scinterior=1",
+      "floor": "all",
+      "zhGroups": 0,
+      "zhVisibleGroups": 0,
+      "towerWin": 0,
+      "towerWinVisible": 0,
+      "showcaseRoots": 0,
+      "roofVisible": true,
+      "massingVisible": null,
+      "facadeVisible": null,
+      "interiorFit": null,
+      "interiorStats": null,
+      "interiorVisible": null,
+      "bodyBg": "rgb(15, 23, 42)"
+    }
+  },
+  {
+    "name": "a06_xray_all",
+    "ready": true,
+    "state": {
+      "url": "?scinterior=all&scxray=1&scview=atrium",
+      "floor": "all",
+      "zhGroups": 2,
+      "zhVisibleGroups": 2,
+      "towerWin": 1,
+      "towerWinVisible": 1,
+      "showcaseRoots": 1,
+      "roofVisible": false,
+      "massingVisible": null,
+      "facadeVisible": null,
+      "interiorFit": "{\"floors\":{\"faces\":1419,\"kept\":747,\"solid\":303,\"outside\":1,\"cross\":0,\"dup\":368,\"b1Above\":0,\"lines\":737,\"linesKept\":550,\"labels\":18,\"labelsKept\":18},\"b1\":{\"faces\":534,\"kept\":442,\"solid\":0,\"outside\":13,\"cross\":0,\"dup\":64,\"b1Above\":15,\"lines\":145,\"linesKept\":144,\"labels\":8,\"labelsKept\":8},\"hostTopY\":32}",
+      "interiorStats": "{\"meshes\":92,\"lines\":52,\"b1\":true,\"floors\":8}",
+      "interiorVisible": "144",
+      "bodyBg": "rgb(15, 23, 42)"
+    }
+  },
+  {
+    "name": "a07_interior_f4",
+    "ready": true,
+    "state": {
+      "url": "?scinterior=1&scfloor=f4",
+      "floor": "f4",
+      "zhGroups": 1,
+      "zhVisibleGroups": 1,
+      "towerWin": 1,
+      "towerWinVisible": 0,
+      "showcaseRoots": 1,
+      "roofVisible": false,
+      "massingVisible": null,
+      "facadeVisible": null,
+      "interiorFit": "{\"floors\":{\"faces\":1419,\"kept\":747,\"solid\":303,\"outside\":1,\"cross\":0,\"dup\":368,\"b1Above\":0,\"lines\":737,\"linesKept\":550,\"labels\":18,\"labelsKept\":18},\"b1\":null,\"hostTopY\":32}",
+      "interiorStats": "{\"meshes\":71,\"lines\":41,\"b1\":false,\"floors\":8}",
+      "interiorVisible": "16",
+      "bodyBg": "rgb(15, 23, 42)"
+    }
+  }
+]

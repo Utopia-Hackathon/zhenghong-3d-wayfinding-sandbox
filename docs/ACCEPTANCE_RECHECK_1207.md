@@ -76,3 +76,27 @@ node scripts/check-acceptance-cdp.mjs --port 9222
 - 未在目标 GPU 上实测帧率与目视判据
 - 未填仓库首页 `DEMO_URL`（公网演示链接由负责人持有）
 - 未改 `docs/AI_USAGE.md`：#192 / #195 的 AI 使用登记、合规第 2 / 3 条勾选、四人手签、联系电话等，**由队长本人决定并填写，AI 不代填不代签**
+
+---
+
+## 六、v2「原生融合」补充（12-08，待 owner 判定）
+
+> 本节只登记**新增的复跑项与门禁读数**，不改变上文任何判定列，也不改写 `ACCEPTANCE.md`。
+
+`docs/DECISIONS.md` 的 D-融合 记录了室内扩展层与宿主精模的空间归属裁决（方案 C）。对应新增一项自动门禁与一组回归判据：
+
+| 新增复跑项 | 命令 / 状态 | 期望 | 判定 |
+| --- | --- | --- | --- |
+| G-1 几何融合门禁 | `node scripts/check-interior-overlap.mjs` | 嵌实体 / 楼外 / 跨层 / 双套门头 / B1 穿 1F 全为 0；采光顶最低点高于屋顶 | 待 owner 复跑 |
+| G-2 默认态零回归 | 无 URL 参数 | `roofVisible=true`、无 `ZH_INT_EXT`、A13-1 四方位闭合、A13-2 屋面全覆盖 | 待 owner 复跑 |
+| G-3 展示态可见性 | `?scinterior=1` | 只掀 `plan-roof`，`facade / massing` 仍可见，塔楼亮窗有依托、不悬空 | 待 owner 复跑 |
+| G-4 夜景一致 | `?scnight=1&scinterior=1` | 室内层取 night 色板，无白天色自发光构件 | 待 owner 复跑 |
+| G-5 灰模互斥 | `?sc0=1&scinterior=1` | `zhGroups=0`，灰模上不叠亮色构件 | 待 owner 复跑 |
+| G-6 单层联动 | `?scinterior=1&scfloor=f4` | 两层显隐由 `setFloor()` 单一派发，无跨层悬空 | 待 owner 复跑 |
+| G-7 工程门禁 | CI 四 job + `npm run build` + 单文件 `file://` | 全绿、退出 0 | 待 owner 复跑 |
+
+本地已观察读数（**headless SwiftShader 软渲染，仅定位不作判定**）：门禁 FLOORS 剔除 303 嵌实体 / 4 楼外 / 368 示意招牌，保留 744 面片 + 548 线；B1 剔除 13 楼外 / 15 穿 1F / 64 招牌，保留 442 面片；采光顶最低 y=32.78（屋顶 32.06）。`node --test src/plan*.test.mjs src/crowdMatchingGeometry.test.mjs` 47/47 通过，`check-engine-contract.mjs --require` PASS 20 / FAIL 0，`npm run build` 退出 0。
+
+原先登记的 B1（night 未透传）、B2（揭顶被覆盖）、B3（两套联动）、B4（sc0 互斥）、A10（飘窗格）、A3/A12（采光顶穿屋面）等条目已由本次改动处理；**A1（嵌实体）、A5（双套门头）、A6（固定椭圆）、A7（观景盒占位）、A8（s 死字段）、A9（B1 越界）由门禁与几何变换处理**。需在目标 GPU 上目视确认上述结论，尤其是 C1–C4（现场门头与程序化灯箱是否共面、`?vis=high` 过曝、透明玻璃排序、真机帧率）。
+
+演示片 `docs/evidence/demo-1207/` 拍于本次修复之前，其中揭顶飘窗格与屋顶白色斜条是**当时的已知缺陷**，已在其 README 中标注为历史画面；重拍后应以新片为准。
