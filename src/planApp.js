@@ -1021,21 +1021,48 @@ async function init() {
 
   frameAll();
 
-  // 取证便利参数（与室内层开关无关）：
+  // 取证 / 演示便利参数：
   //   ?scfloor=f7        直达指定楼层
-  //   ?scview=atrium     在已验证的总览机位上拉近看中庭（连桥 / 采光顶 / 电梯井 / 飞天梯）
+  //   ?scview=atrium     在已验证的总览机位上拉近看屋顶与穹顶
+  //   ?scview=inside     钻到主中庭洞口上方俯视，看逐层回廊 / 连桥 / 飞天梯
+  //   ?scview=lookup     站在中庭底部仰视穹顶与层层回廊
+  //   室内展示态开启且未指定视角时，自动采用 inside，让开关真的「展示内部」。
   const scView = scParams.get('scview');
-  if (scView === 'atrium') {
+  const scFloor = scParams.get('scfloor');
+  const atrium8 = (() => {
+    const f8 = model.floors?.find((f) => f.id === 'f8') || model.floors?.at?.(-1);
+    const a = f8?.atriums?.find((x) => x.primary) || f8?.atriums?.[0];
+    if (!a?.poly?.length) return null;
+    const xs = a.poly.map((p) => p[0]);
+    const zs = a.poly.map((p) => p[1]);
+    return {
+      cx: (Math.min(...xs) + Math.max(...xs)) / 2,
+      cz: (Math.min(...zs) + Math.max(...zs)) / 2,
+    };
+  })();
+  const wantInside = scView === 'inside' || (!!interior && !scView && !scFloor);
+  if (atrium8 && (wantInside || scView === 'lookup')) {
+    const { cx, cz } = atrium8;
+    if (scView === 'lookup') {
+      camera.position.set(cx + 1.5, 2.2, cz + 3.5);
+      orbit.target.set(cx, 28, cz);
+    } else {
+      // 机位按真实中庭洞口计算，不写死：屋面之上略倾俯视，视线穿过已掀开的
+      // 屋顶落进中庭，能看到各层回廊边缘、跨街连桥、飞天梯与长条采光顶。
+      camera.position.set(cx + 26, 44, cz + 30);
+      orbit.target.set(cx, 13, cz);
+    }
+    orbit.update();
+  } else if (scView === 'atrium') {
     // 不写死坐标：自定义机位容易正好落在某层楼板平面上，只看到楼板剖面。
     // 从 frameAll() 已验证的机位向目标插值拉近，视角一定有效。
     camera.position.lerp(orbit.target, 0.42);
     orbit.update();
-  } else {
-    const scFloor = scParams.get('scfloor');
-    if (scFloor) setTimeout(() => {
-      document.querySelector(`[data-floor="${scFloor}"]`)?.click();
-    }, 80);
   }
+  // ?scview=all 保持 frameAll() 的总览机位，不做额外处理。
+  if (scFloor) setTimeout(() => {
+    document.querySelector(`[data-floor="${scFloor}"]`)?.click();
+  }, 80);
 
   if (ui.badge) {
     const units = plans.reduce((s, p) => s + p.plan.blocks.filter((b) => b.kind === 'unit').length, 0);

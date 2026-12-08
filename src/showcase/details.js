@@ -176,10 +176,31 @@ const FLOOR_ACCENT = {
   f5: '#9ec6f0', f6: '#f2c98a', f7: '#b9d68f', f8: '#f0a878',
 };
 
-function buildShopfronts(root, M, plans, align) {
+function buildShopfronts(root, M, plans, align, model) {
   const shops = collectShops(plans, align);
+
+  // #190 入库的 1–5F 现场门头照片（以及 F8 样板层照片）已经自带真实贴图。
+  // 在这些铺位上再叠一套程序化玻璃 / 招牌盒 / 灯箱会共面闪烁并盖掉现场素材，
+  // 因此按宿主对象的世界坐标精确跳过。取不到照片对象时集合为空，行为与原版一致。
+  const photoPts = [];
+  if (model?.group) {
+    model.group.updateWorldMatrix(true, true);
+    const v = new THREE.Vector3();
+    model.group.traverse((o) => {
+      if (!o.isMesh && !o.isInstancedMesh) return;
+      const k = o.userData?.kind;
+      if (k === 'plan-storefront-photo' || k === 'plan-f8-storefront-photo') {
+        o.getWorldPosition(v);
+        photoPts.push([v.x, v.z]);
+      }
+    });
+  }
+  const hasPhoto = (fr) => photoPts.some(([x, z]) => Math.hypot(x - fr.mx, z - fr.mz) < 2.2);
+
+  let photoSkipped = 0;
   const buckets = new Map();
   for (const s of shops) {
+    if (hasPhoto(s.fr)) { photoSkipped++; continue; }   // 保留现场照，不叠加程序化门脸
     if (!buckets.has(s.floor)) buckets.set(s.floor, {
       glass: [], mullion: [], doorFrame: [], signBox: [], canopy: [], plinth: [], signs: [],
     });
@@ -201,6 +222,7 @@ function buildShopfronts(root, M, plans, align) {
     if (s.name) B.signs.push({ name: s.name, px, pz, ry, L, y, floor: s.floor, fr });
   }
 
+  root.userData.photoSkipped = photoSkipped;   // 验收读数：现场照铺位跳过数
   let made = 0;
   for (const [floor, B] of buckets) {
     const fg = new THREE.Group(); fg.name = 'SHOPFRONT/' + floor; fg.userData.floor = floor;
@@ -414,16 +436,26 @@ function buildFeatures(root, M, cx, cz, model) {
   eLight.position.set(ex, 24 + 0.12, ez); eye.add(eLight);
   root.add(eye);
 
-  // 4F / 6F 互动平台
+  // 4F / 6F 互动平台：贴该层主中庭洞口的东 / 西内沿，让出中部给飞天梯。
+  // 旧落点 cx±4.6 / cz−1.5 是固定椭圆推算的，会与重定位后的 fly 斜跨线交错。
   for (const fl of [4, 6]) {
     const y = (fl - 1) * 4;
     const pg = new THREE.Group(); pg.name = `FEATURES/PLAT_${fl}F`; pg.userData.floor = `f${fl}`;
-    for (const s of [-1, 1]) {
-      const x = cx + s * 4.6;
+    const ff = (model.floors || []).find((f) => f.id === `f${fl}`);
+    const af = ff?.atriums?.find((a) => a.primary) || ff?.atriums?.[0];
+    let px0 = cx - 4.6, px1 = cx + 4.6, pz = cz - 1.5;
+    if (af?.poly?.length) {
+      const xs = af.poly.map((p) => p[0]);
+      const zs = af.poly.map((p) => p[1]);
+      px0 = Math.min(...xs) + 1.7;
+      px1 = Math.max(...xs) - 1.7;
+      pz = Math.min(...zs) + 1.7;
+    }
+    for (const x of [px0, px1]) {
       const deck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 2.4), M.trimMetal);
-      deck.position.set(x, y + 0.9, cz - 1.5); pg.add(deck);
+      deck.position.set(x, y + 0.9, pz); pg.add(deck);
       const glow = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.05, 2.5), M.ledCool);
-      glow.position.set(x, y + 1.03, cz - 1.5); pg.add(glow);
+      glow.position.set(x, y + 1.03, pz); pg.add(glow);
     }
     root.add(pg);
   }
@@ -540,7 +572,7 @@ export function buildShowcaseDetails(model, M, plans, align, opts = {}) {
   }
   const roofY = model.bounds?.topY ?? opts.roofY ?? 32;
 
-  const shopInfo = buildShopfronts(root, M, plans, align);
+  const shopInfo = buildShopfronts(root, M, plans, align, model);
   buildAtriumDetails(root, M, model);
   buildDome(root, M, cx, cz, rx, rz, roofY);
   buildFeatures(root, M, cx, cz, model);

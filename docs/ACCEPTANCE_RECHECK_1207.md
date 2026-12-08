@@ -94,9 +94,37 @@ node scripts/check-acceptance-cdp.mjs --port 9222
 | G-5 灰模互斥 | `?sc0=1&scinterior=1` | `zhGroups=0`，灰模上不叠亮色构件 | 待 owner 复跑 |
 | G-6 单层联动 | `?scinterior=1&scfloor=f4` | 两层显隐由 `setFloor()` 单一派发，无跨层悬空 | 待 owner 复跑 |
 | G-7 工程门禁 | CI 四 job + `npm run build` + 单文件 `file://` | 全绿、退出 0 | 待 owner 复跑 |
+| G-8 v4 几何门禁 | `node scripts/check-interior-overlap.mjs` | 精确相交判据下嵌实体 / 楼外 / 跨层 / 双套门头 / B1 穿 1F 全 0；落入空区 100% | 待 owner 复跑 |
+| G-9 v4 口径一致 | 浏览器 `interiorFit` vs Node 门禁 | `kept` / `solid` / `outside` 三值一致 | 待 owner 复跑 |
+| G-10 v4 共存 | `?vis=high` / `?vis=high&scinterior=all` | 天空 1 套、地面 1 套、无过曝、无双灯带 | 待 owner 复跑 |
+| G-11 v4 门头照片 | 1–5F / F8 现场照铺位 | 现场照清晰可见、无程序化门脸叠加闪烁 | 待 owner 复跑 |
+| G-12 v4 透明排序 | 目标 GPU 旋转 / 切层 | 中庭玻璃无闪烁、无忽隐忽现、穹顶高透可看进中庭 | 待 owner 复跑 |
+| G-13 v4 展示机位 | `?scinterior=1` / `?scview=inside` / `?scview=lookup` | 机位按真实中庭计算、能看清逐层回廊与连桥；默认态与 `?scfloor` 单层态机位不变 | 待 owner 复跑 |
 
-本地已观察读数（**headless SwiftShader 软渲染，仅定位不作判定**）：门禁 FLOORS 剔除 303 嵌实体 / 4 楼外 / 368 示意招牌，保留 744 面片 + 548 线；B1 剔除 13 楼外 / 15 穿 1F / 64 招牌，保留 442 面片；采光顶最低 y=32.78（屋顶 32.06）。`node --test src/plan*.test.mjs src/crowdMatchingGeometry.test.mjs` 47/47 通过，`check-engine-contract.mjs --require` PASS 20 / FAIL 0，`npm run build` 退出 0。
+### v4 精修后的本地读数（headless SwiftShader 软渲染，仅定位不作判定）
 
-原先登记的 B1（night 未透传）、B2（揭顶被覆盖）、B3（两套联动）、B4（sc0 互斥）、A10（飘窗格）、A3/A12（采光顶穿屋面）等条目已由本次改动处理；**A1（嵌实体）、A5（双套门头）、A6（固定椭圆）、A7（观景盒占位）、A8（s 死字段）、A9（B1 越界）由门禁与几何变换处理**。需在目标 GPU 上目视确认上述结论，尤其是 C1–C4（现场门头与程序化灯箱是否共面、`?vis=high` 过曝、透明玻璃排序、真机帧率）。
+`node scripts/check-interior-overlap.mjs`（精确多边形相交判定 + 逐层空区重定位）：
+
+```
+[FLOORS] 原始 1419 → 融合 994 面片：嵌实体 389→57→0（重定位后）
+         楼外 4→0 跨层 0 示意招牌 368→0
+         落入宿主开洞空区 / 屋顶之上 994/994
+[B1]     原始  534 → 融合 442 面片：楼外 13→0 穿1F 15→0 示意招牌 64→0
+[OK] 无穿模 / 无越界 / 无双套门头 / 全部落在空区 / 采光顶在屋顶之上
+```
+
+浏览器侧 `document.body.dataset.interiorFit` 与门禁**完全同源**（`hostContextFromModel`）：`kept=994 / solid=57 / outside=0 / relocated=1419`，B1 `kept=442`；采光顶最低 y=32.78（屋顶 32.06）。
+
+- `node --test src/plan*.test.mjs src/crowdMatchingGeometry.test.mjs` → **47 pass / 0 fail**
+- `node scripts/check-engine-contract.mjs --require` → **PASS 20 / FAIL 0 / WARN 0 / SKIP 0**
+- `check-assets.mjs` / `check-stores.mjs` → `[OK]`
+- `npm run build` → 退出 0，单文件 4.4 MB，`file://` 可打开
+- 9 个状态运行时读数：默认 `zhGroups=0 / roofVisible=true / groundCount=1 / skyCount=1`；`?scinterior=1` → `interiorVisible=112`；F7 → `10`；F4 → `16`；`?sc0=1` → `zhGroups=0`；`?scinterior=all&scxray=1` → `144`；`?vis=high` → `visHighObjects=3`（scene + 天空 + 地面，重复补光与灯带已摘）、`groundCount=1 / skyCount=1`（**无双地面 / 双天空**）
+- 渲染层级分布含 `-1000 / 0 / 10 / 20 / 30`（宿主自有 `7` 保留）：玻璃、线、发光各有唯一层级，透明统一不写深度
+- 现场门头照片 29 张，对应铺位已跳过程序化门脸（`photoSkipped` 读数）
+
+原先登记的 B1（night 未透传）、B2（揭顶被覆盖）、B3（两套联动）、B4（sc0 互斥）、A10（飘窗格）、A3/A12（采光顶穿屋面）等条目已处理；**A1（嵌实体）升级为面片与实体的精确相交判定，A5（双套门头）、A6（固定椭圆）、A7（观景盒占位）、A8（s 死字段）、A9（B1 越界）、A11（透明排序）、B9/C2（vis=high 双地面过曝）、C1（现场照共面）全部处理**。
+
+仍需在**目标 GPU** 上目视确认：现场门头照片与程序化灯箱是否完全无共面、`?vis=high` 是否过曝、透明玻璃排序是否正确、真机 z-fighting 与帧率（A07 / A13 / C1–C4）。软渲染 1–2fps 的读数不能回填为验收结果。
 
 演示片 `docs/evidence/demo-1207/` 拍于本次修复之前，其中揭顶飘窗格与屋顶白色斜条是**当时的已知缺陷**，已在其 README 中标注为历史画面；重拍后应以新片为准。

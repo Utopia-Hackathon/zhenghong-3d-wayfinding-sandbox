@@ -13,26 +13,14 @@
 //  5. 不改 plan.json / stores.json、不注册导航节点、不接管渲染循环；默认态零改动。
 import * as THREE from 'three';
 import { ZH_INTERIOR_FLOORS, ZH_INTERIOR_B1, buildInterior } from './interior.js';
-import { fitInteriorData } from './interiorFit.js';
+import { fitInteriorData, hostContextFromModel } from './interiorFit.js';
+import { applyRenderLayers } from './renderLayers.js';
 
 /** 宿主楼层 id（f1…f8 / all）→ 数据楼层标记（1F…8F / null） */
 function mapFloor(id) {
   if (!id || id === 'all') return null;
   const m = /^f(\d+)$/.exec(String(id));
   return m ? `${m[1]}F` : String(id).toUpperCase();
-}
-
-/** 从宿主模型直接取真实平面，不重复解析 plan.json（浏览器侧零额外开销）。 */
-function hostContextFromModel(model) {
-  return {
-    floors: (model?.floors || []).map((f) => ({
-      id: f.id, y: f.y,
-      units: f.units || [], atriums: f.atriums || [],
-      holesPoly: f.holesPoly || [], hull: f.hull || model?.hull || [],
-    })),
-    hull: model?.hull || [],
-    topY: model?.bounds?.topY ?? 32,
-  };
 }
 
 /**
@@ -56,7 +44,11 @@ export function attachInteriorExtension({
   const roofTopY = ctx.topY;
 
   function add(rawData, tag) {
-    const { data, stats } = fitInteriorData(rawData, ctx, { roofTopY });
+    // B1 宿主没有地下层平面，只有公共轮廓：只做去重 / 越界 / 跨层裁切，
+    // 不做中庭映射（否则会把地铁动线拉到 1F 中庭里）。
+    const { data, stats } = fitInteriorData(rawData, ctx, {
+      roofTopY, relocate: tag !== 'B1',
+    });
     const g = buildInterior(THREE, data, { night, shadows: false });
     g.name = `ZH_INT_EXT/${tag}`;
     g.userData.source = 'interior-extension';
@@ -68,6 +60,29 @@ export function attachInteriorExtension({
 
   const floorsPart = add(ZH_INTERIOR_FLOORS, 'FLOORS');
   const b1Part = includeB1 ? add(ZH_INTERIOR_B1, 'B1') : null;
+
+  // 与呈现层共用同一张渲染层级表：玻璃 10 / 线 20 / 发光 30，透明不写深度，
+  // 避免三套透明面在真机上互相闪烁或遮挡。
+  const layered = applyRenderLayers(roots);
+
+  // 展示态把穹顶玻璃与长条采光顶改成高透：从总览俯视能看进中庭，
+  // 层层回廊 / 连桥 / 飞天梯才真正可见（否则被不透明球壳完全盖住）。
+  // clone 材质后替换，不动共享材质；detach 时精确还原。
+  const softened = [];
+  const soften = (o, opacity) => {
+    if (!o?.material) return;
+    const orig = o.material;
+    const soft = orig.clone();
+    soft.transparent = true;
+    soft.opacity = opacity;
+    soft.depthWrite = false;
+    o.material = soft;
+    softened.push({ obj: o, orig, soft });
+  };
+  soften(scene.getObjectByName('DOME/GLASS'), 0.14);
+  for (const root of roots) root.traverse((o) => {
+    if (o.isMesh && String(o.name || '').includes('/streetroof/')) soften(o, 0.20);
+  });
 
   let current = 'all';
   function setFloor(floorId) {
@@ -109,6 +124,7 @@ export function attachInteriorExtension({
   if (typeof document !== 'undefined' && document.body) {
     document.body.dataset.interiorStats = JSON.stringify({
       meshes: meshCount, lines: lineCount, b1: !!b1Part, floors: 8,
+      layered, softened: softened.length,
     });
     document.body.dataset.interiorFit = JSON.stringify(fitStats);
   }
@@ -123,6 +139,8 @@ export function attachInteriorExtension({
     detach() {
       // 不再无条件 setShellCut(null)：剖切状态由 planApp 单一持有，
       // 卸载室内层不应抹掉用户手动开的剖切。
+      for (const s of softened) { s.obj.material = s.orig; s.soft.dispose(); }
+      softened.length = 0;
       for (const root of roots) {
         scene.remove(root);
         root.traverse((o) => { o.geometry?.dispose?.(); });

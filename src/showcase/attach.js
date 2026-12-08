@@ -17,6 +17,7 @@ import { buildMaterials, applyMode } from './materials.js';
 import {
   upgradeHost, restoreHost, buildShowcaseDetails, setDetailFloor,
 } from './details.js';
+import { applyRenderLayers, dedupeVisualUpgrade } from './renderLayers.js';
 
 /** 渲染器属性：记录原值以便 detach 精确还原，不动渲染循环。 */
 export function applyRendererPreset(renderer, { shadows = false } = {}) {
@@ -74,6 +75,8 @@ export function attachShowcase({ scene, renderer, camera, model, plans, align, o
   const perfMode = q.has('scperf');
   const noSite = perfMode || q.has('scnosite');
   const noSky = perfMode || q.has('scnosky');
+  // 队友 visualUpgrade.js 是否已挂载：天空 / 广场地面沿用它的，呈现层不重复建。
+  const visAlready = !!scene.userData.visualUpgrade;
 
   // ① 宿主材质整体替换（共享材质对象，平面几何一寸不动）
   const M = buildMaterials(renderer);
@@ -95,20 +98,16 @@ export function attachShowcase({ scene, renderer, camera, model, plans, align, o
   // model.floors 的 8F 主中庭真实多边形与 bounds.topY 取，避免固定椭圆
   // 与逐层形状不同的洞口错位（旧常量 9.02 / 15.18 / 6.47 / 6.34 已废弃）。
   const { root, shopInfo, counts } = buildShowcaseDetails(model, M, plans, align, {
-    skipSite: noSite,
+    skipSite: visAlready || noSite,
   });
 
-  // ④ 与 ?vis=high 共存：队友模块已有天空 / 广场地面 / 楼层灯带，
-  //    这里摘掉重复件，避免双地面 z-fighting、双天空球与灯光过曝。
-  const visAlready = !!scene.userData.visualUpgrade;
-  if (visAlready) {
-    const site = root.getObjectByName('SITE');
-    if (site) root.remove(site);
-    root.traverse((o) => {
-      if (o.name === 'FLOOR/EDGE_LIGHT' || o.name === 'SITE/CITY') o.visible = false;
-    });
-  }
+  // ④ 与 ?vis=high 共存：按 visualUpgrade 标记精确摘除重复的天空 / 广场地面 /
+  //    补光 / 楼层灯带，避免双地面 z-fighting、双天空球与灯光过曝。
+  // ⑤ 统一渲染层级：不透明 0 / 玻璃 10 / 线 20 / 发光 30，透明材质不写深度。
+  const dedupe = dedupeVisualUpgrade(scene, root);
+  const layered = applyRenderLayers(root);
   scene.add(root);
+  root.userData.renderLayers = { layered, dedupe };
 
   // ⑤ 场景氛围：天空 + 雾（vis=high 时沿用队友的天空，只接管雾色）
   const sky = (visAlready || noSky) ? null : makeSky(scene, camera);
