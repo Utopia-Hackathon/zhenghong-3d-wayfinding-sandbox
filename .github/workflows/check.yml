@@ -78,3 +78,5 @@ jobs:
         run: node scripts/check-interior-overlap.mjs
       - name: 次中庭示意扶梯（落在真实开洞内 / 不碰实体 / 避开真扶梯）
         run: node scripts/check-atrium-escalators.mjs
+      - name: 商业门脸精细化（业态分档 / 不钻实体 / 无虚构品牌）
+        run: node scripts/check-shopfront-realism.mjs

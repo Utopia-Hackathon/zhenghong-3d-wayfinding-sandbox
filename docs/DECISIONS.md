@@ -499,6 +499,22 @@ v3 的复查暴露四处残留：① 中心点判定是**保守下界**，面片
 
 **红线**：示意级、非现场实测坐标；不写 `NAVIGATION.json`、不注册 `transportDevices` / `escalatorPreviews`、不进 `stores.json`、不参与 `guide.js`；默认态零改动；遵守 `ATRIUM-OPENINGS-AUDIT`「不能因为阈值判成空洞就增设现场没有的扶梯」的纪律。`ACCEPTANCE.md` 判定列与 `AI_USAGE.md` 仍由 owner 填写。
 
+### D-门脸精细化 / L1（2026-12-08，用户要求「不限时间、质量优先、最大程度贴合实际情况」）
+
+**问**：内部建模的商场店铺能否精细化？用户选 A 方案（L1 几何 → 验收 → L2/L3 照片与品牌 → 验收）。
+
+**关键纠正**：用户说的「内部店铺」有两套——宿主 `plan.blocks` 440 个块（默认态可见、与逐层平面同源）与示意层 `street`/`food`/`beauty` 约 1130 面片（仅展示态、非测绘精度）。**只精细化前者**；给示意层雕花等于把示意伪装成实测。
+
+**素材**：仓库内 **385 张现场图**，之前只用了 56 张。逐张放大判读 `field-1205/f1-corridor-brands.webp`、`1f-coach-hd.jpg`、`atrium-overhead.jpg`、`banu-hotpot-1.jpg`、`storefront-normalized/s02.webp`，得出真实形态是「白色弧形挑板 → 深色整片门头横带 → 通透大玻璃 → 玻璃栏板」，餐饮层是「深红竖向格栅 + 金色发光字 + **开放式门洞**（不做玻璃门）」。v4 全楼一个「雨棚 + 小招牌盒」模板与现场差距最大。
+
+**答（PR1）**：新增 `src/showcase/shopfrontRealism.js`，按楼层业态分 `luxury`(F1) / `fashion`(F2–5) / `digital`(F6) / `dining`(F7–8) 四档；纯数据层 `planShopfronts` / `planFaceParts` / `facePartWorld` 与浏览器同源，门禁 `scripts/check-shopfront-realism.mjs` 直接校验同一份部件表（149 铺位 / 4385 部件，运行时跳过 32 个现场照铺位后 117 铺位 / 3525 实例）。新增 `?scview=shop` 取证机位与 `?scshop0=1` A/B 回退。
+
+**红线**：L1 招牌**全部无字**（门禁静态断言无 `signTexture`/`fillText`）；不写 `stores.json` / `NAVIGATION.json`、不改 `verified`（161 条里仍 10 `public` / 151 `unverified`）、不注册导航节点；所有部件 `d ∈ [0.02, 1.0]` 不钻实体；精确跳过 32 个现场照铺位；遵守 `BACKDROP_BRANDS.md` / D011 §4 不虚构品牌；默认态可完整回退。
+
+**验收**：门禁全过、单测 47/47、引擎契约 20/0、assets/stores `[OK]`、`npm run build` 退出 0、7 状态截图 0 异常、默认态 `roofVisible=true` 零回归。A/B 实拍：同机位 F8 由「统一黑玻璃盒子」变为「深红格栅 + 开放门洞 + 店内圆桌暖光」，与巴奴现场照形态一致。
+
+**待 PR2**：29 个照片槽位的门框厚度/灯箱自发光/玻璃分层（23 条 `posVerified=false` 保持）；60 个有店名块的发光字灯箱（只取已有名字）；逐铺位核对白名单。`ACCEPTANCE.md` 判定列与 `AI_USAGE.md` 仍由 owner 填写。
+
 ## 6. 编号映射
 
 | 外部单号 / 实施期编号 | 内部编号 | 说明 |
