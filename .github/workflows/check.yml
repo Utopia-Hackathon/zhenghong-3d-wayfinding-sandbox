@@ -1,6 +1,6 @@
 name: check
 
-# 工程门禁：build / assets / data / engine 四个 job。
+# 工程门禁：build / assets / data / engine / interior 五个 job。
 # 边界：只做校验，不做部署；CI 绿 ≠ 验收绿（见 docs/CONTRACTS.md §八）。
 on:
   push:
@@ -65,3 +65,16 @@ jobs:
         run: node --test src/engine/__tests__/*.test.mjs src/engine/*.test.mjs
       - name: 引擎契约检查
         run: node scripts/check-engine-contract.mjs --require
+
+  interior:
+    name: interior · 融合与中庭扶梯几何门禁
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 室内层 × 宿主平面（精确相交 + 逐层空区重定位）
+        run: node scripts/check-interior-overlap.mjs
+      - name: 次中庭示意扶梯（落在真实开洞内 / 不碰实体 / 避开真扶梯）
+        run: node scripts/check-atrium-escalators.mjs

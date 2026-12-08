@@ -109,11 +109,11 @@ for (const r of results) {
   console.log(`  原始 faces=${b.total} 嵌实体=${b.solid} 楼外=${b.outside} 跨层=${b.cross}`
     + ` 双套门头=${b.dup} B1穿1F=${b.b1Above}`);
   console.log(`  融合 faces=${a.clean} 剔除(嵌实体=${s.solid} 楼外=${s.outside} 跨层=${s.cross}`
-    + ` 门头=${s.dup} B1=${s.b1Above})`);
+    + ` 门头=${s.dup} 重复飞天梯=${s.dupFly} B1=${s.b1Above})`);
   console.log(`  lines ${s.lines}→${s.linesKept} | labels ${s.labels}→${s.labelsKept}`
     + (r.relocate ? ` | 落入空区 ${r.placed}/${r.after.clean}` : ' | 空区判据 n/a（B1 无宿主平面）'));
   console.log(`  融合后冲突: 嵌实体=${a.solid} 楼外=${a.outside} 跨层=${a.cross}`
-    + ` 门头=${a.dup} B1=${a.b1Above}`);
+    + ` 门头=${a.dup} B1=${a.b1Above} | 已删示意飞天梯=${s.dupFly}`);
   if (r.streetRoofMinY !== undefined) {
     console.log(`  采光顶: 最低 y=${r.streetRoofMinY} 中心=(${r.streetRoofCenter.join(', ')})`);
   }

@@ -37,7 +37,7 @@ npm run preview    # 本地预览构建结果
 
 需要 Node.js 22.x 与支持 WebGL2 的现代浏览器。项目**无需数据库、无需环境变量、无需 API 密钥**——全部数据为静态 JSON，推演在浏览器内完成。详见 [运行说明](docs/RUNBOOK.md)。
 
-演示参数：`?dash=1` 直接展开看板、`?seed=<数字>` 换一组客流、`?debug=1` 打开帧率 HUD、`?crowd=0` 关闭可选找店演示；呈现层可用 `?scnight=1` 切夜景、`?sc0=1` 回退原始观感做 A/B、`?scinterior=1` / `?scinterior=all` 开启**默认关闭**的室内空间扩展、`?scxray=1` 揭顶取证、`?scfloor=f7` 直达楼层、`?scview=atrium` 拉近看中庭。完整开关表见 [演示片证据包](docs/evidence/demo-1207/)。
+演示参数：`?dash=1` 直接展开看板、`?seed=<数字>` 换一组客流、`?debug=1` 打开帧率 HUD、`?crowd=0` 关闭可选找店演示；呈现层可用 `?scnight=1` 切夜景、`?sc0=1` 回退原始观感做 A/B、`?scinterior=1` / `?scinterior=all` 开启**默认关闭**的室内空间扩展、`?scxray=1` 揭顶取证、`?scfloor=f7` 直达楼层、`?scview=atrium` 拉近看中庭、`?scview=south` 看南侧次中庭扶梯、`?scview=inside` / `lookup` 看中庭内部。完整开关表见 [演示片证据包](docs/evidence/demo-1207/)。
 
 ---
 
@@ -58,7 +58,7 @@ npm run preview    # 本地预览构建结果
 - 系统内排队、客流与指标数据**全部为模拟数据**，不接入任何真实商业系统，不做真实支付，不宣称与正弘城或任何平台存在合作关系。
 - 门店名称、楼层来自公开信息与现场观察，**点位坐标为示意值**，非商场官方数据。
 - 1–5F / B1 / 9F 不建内部，仅保留建筑外壳——这是范围边界，不是遗漏。
-- 室内空间扩展**默认关闭**；开启时按宿主真实平面做逐层空区重定位与精确相交裁切（门禁 [`check-interior-overlap.mjs`](scripts/check-interior-overlap.mjs) 保证不穿模），只掀屋顶盖板（四墙与塔楼体量保留），自动切到按真实中庭计算的内部机位（`?scview=inside` / `lookup` / `atrium` / `all` 可切换），并统一透明渲染层级、跳过已有现场门头照片的铺位。它仍是公开资料示意还原、**非测绘精度**，不用于导览判定、疏散或工程判断，也不写入点位与导航数据。演示片拍于该融合修复之前，片中的飘窗格与屋顶白色斜条是**当时的已知缺陷、现已修复**，不代表当前画面；演示片不是验收证据，逐项判定以 [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) 为准。
+- 室内空间扩展**默认关闭**；开启时按宿主真实平面做逐层空区重定位与精确相交裁切（门禁 [`check-interior-overlap.mjs`](scripts/check-interior-overlap.mjs) 保证不穿模），只掀屋顶盖板（四墙与塔楼体量保留），自动切到按真实中庭计算的内部机位（`?scview=inside` / `lookup` / `atrium` / `all` 可切换），并统一透明渲染层级、跳过已有现场门头照片的铺位。示意层原有的两段「飞天梯」已删除（与宿主按现场照片建的真飞天梯同框重影）；次中庭普通扶梯按仓库内 8 张逐层导览牌实拍补为**示意级展示构件**（`?scview=south` 可查看），证据与边界见 [`docs/SECONDARY-ATRIUM-ESCALATORS.md`](docs/SECONDARY-ATRIUM-ESCALATORS.md)。它仍是公开资料示意还原、**非测绘精度**，不用于导览判定、疏散或工程判断，也不写入点位与导航数据。演示片拍于该融合修复之前，片中的飘窗格与屋顶白色斜条是**当时的已知缺陷、现已修复**，不代表当前画面；演示片不是验收证据，逐项判定以 [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) 为准。
 
 ---
 

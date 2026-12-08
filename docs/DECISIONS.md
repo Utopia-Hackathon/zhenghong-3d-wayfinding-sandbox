@@ -481,6 +481,24 @@ v3 的复查暴露四处残留：① 中心点判定是**保守下界**，面片
 
 **红线仍然成立**：默认态几何与画面零改动、A13 不受影响、室内层不写 `stores.json` / 不注册导航节点 / 非测绘精度；`ACCEPTANCE.md` 判定列与 `AI_USAGE.md` 仍由 owner 填写，AI 不代填不代签。软渲染读数只作定位，真机 C1–C4（现场照共面、`vis=high` 过曝、透明排序、帧率）仍需在目标 GPU 目视复核。
 
+### D-中庭扶梯 / v5（2026-12-08，用户复核「次中庭也要有扶梯」）
+
+**问**：用户指出「至少三个次中庭、次中庭没有飞天梯但有扶梯」「4F→6F 飞天梯的 5 楼也有通向的小扶梯」，并要求「去找相关素材来构建建模」。
+
+**素材**：仓库内 `public/assets/zhenghongcheng/floor-guides/floor-guide-{1..8}f.jpg` 8 张逐层导览牌现场实拍（官方导视，逐层蓝色扶梯图标 3–6 部）+ `docs/VERTICAL-TRANSPORT-SOURCES.md` / `docs/ATRIUM-OPENINGS-AUDIT-1206.md` 团队自有核查 + 公开资料确认「仅 2 部飞天梯 4F→6F、6F→8F」。**素材本来就在仓库里，之前没被用透**，无需新增外部下载。
+
+**核实**：用户三点记忆全部成立。上一轮「f5 主中庭没有扶梯端点 / 次中庭 0 段」是按 bbox 端点归属的片面表述——宿主 `NAVIGATION.json` 本来就有 `escalator-4-5`、`escalator-5-6`，且 `escalator-4-5` 上端落在 5F 南中庭 `w006`、`escalator-6-7` 上端落在 7F 南中庭 `w005`。特此更正。
+
+**根因**：示意层 2 段 `fly` 与宿主真飞天梯 `long-escalator-4-6` 中心距仅 **1.26 m**，同主中庭、同 y 12→20 高度带，展示态同框读成扶梯重影。v4 门禁只判「面片 vs unit 实体」，真扶梯是独立 group，没抓到。
+
+**答**：
+1. `interiorFit.classify()` 剔除 `g==='fly'` → 删 6 面片 / 222 线 / 2 标签；宿主 9 组现场记录真扶梯原样保留。
+2. 新增 `src/showcase/atriumEscalators.js`：按每层真实开洞（主+次+面积≥85m² 的其它 void）生成示意级双扶梯；主中庭跳过、距宿主真扶梯 <4.2m 跳过、端点必须落在开洞内（自适应缩短）、每层≤4 组。实测放置 **11 组**，门禁 `scripts/check-atrium-escalators.mjs` 全过。
+3. 新增 `?scview=south` 机位对准南侧次中庭；`scripts/check-interior-overlap.mjs` 显示「已删示意飞天梯=6」。
+4. 新增 `docs/SECONDARY-ATRIUM-ESCALATORS.md` 逐条登记证据、三点核实、真实性红线。
+
+**红线**：示意级、非现场实测坐标；不写 `NAVIGATION.json`、不注册 `transportDevices` / `escalatorPreviews`、不进 `stores.json`、不参与 `guide.js`；默认态零改动；遵守 `ATRIUM-OPENINGS-AUDIT`「不能因为阈值判成空洞就增设现场没有的扶梯」的纪律。`ACCEPTANCE.md` 判定列与 `AI_USAGE.md` 仍由 owner 填写。
+
 ## 6. 编号映射
 
 | 外部单号 / 实施期编号 | 内部编号 | 说明 |
