@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MASSING, LEVELS, FLOOR_H, ENTRANCES } from './building.js';
 import { createSignTexture } from './texturePipeline.js';
+import { SHELL as SHELL_SPEC } from './facadeSpec.js';
 
 // 建筑外壳（C-01 / D011 §1 → #102 指令①② / D014 §3）。
 //
@@ -13,17 +14,17 @@ import { createSignTexture } from './texturePipeline.js';
 // 贴到几十米宽的立面上会糊成一片，而且第三方摄影作品不能进交付贴图（《真实性声明》第三条）。
 // 这里只取它们的立面配色与分带规律，程序化画出幕墙；六张照片继续作为外观依据留在素材包里。
 
-const WALL_T = 0.3;       // 墙厚
-const PARAPET_H = 1.2;    // 女儿墙高
-const DOOR_DEPTH = 0.6;  // 门洞处墙体厚度（比普通墙厚一点，门框才有立体感）
+const WALL_T = SHELL_SPEC.wallT;       // 墙厚
+const PARAPET_H = SHELL_SPEC.parapetH;    // 女儿墙高
+const DOOR_DEPTH = SHELL_SPEC.doorDepth;  // 门洞处墙体厚度（比普通墙厚一点，门框才有立体感）
 
 // 立面纹理：一层楼一个循环（窗带 + 石材带）。repeat 按实际层数铺。
 // 刻意画得「粗」：远处看时密集竖线会糊成格栅噪点，反而比不画难看得多。
 // 一层 4m 对 64px，一个纹理单元就是一层，竖向上不会被压扁。
 function createFacadeTexture() {
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 64;
+  c.width = SHELL_SPEC.facadeCanvas[0];
+  c.height = SHELL_SPEC.facadeCanvas[1];
   const ctx = c.getContext('2d');
 
   // 石材底色：暖灰，比场景的背景亮一档但别抢店铺招牌的视线
@@ -54,7 +55,7 @@ function createFacadeTexture() {
 // 每段墙单独 clone 纹理：各段尺寸不同，共用一个 repeat 会有一段被拉扁。
 function facadeMaterial(width, height) {
   const tex = createFacadeTexture();
-  tex.repeat.set(Math.max(1, Math.round(width / 6)), Math.max(1, height / FLOOR_H));
+  tex.repeat.set(Math.max(1, Math.round(width / SHELL_SPEC.facadeRepeatPitch)), Math.max(1, height / FLOOR_H));
   // DoubleSide 不是可选项：墙是「站在楼里往外看」时唯一的边界。
   // 默认 FrontSide 时，从室内看过去命中背面 → 被剔除 → 墙变透明，抬头就是夜空，
   // A13-1「四面墙闭合」在浏览器层会被读成「没墙」。代价只是墙的填充率翻倍，可忽略。
@@ -68,8 +69,8 @@ function facadeMaterial(width, height) {
 // 只画材质，不加体量、不落具体品牌——门店真招牌在楼里，立面不做假招牌。
 function createRetailTexture() {
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 64;
+  c.width = SHELL_SPEC.facadeCanvas[0];
+  c.height = SHELL_SPEC.facadeCanvas[1];
   const ctx = c.getContext('2d');
   // 玻璃底色
   ctx.fillStyle = '#1b2430';

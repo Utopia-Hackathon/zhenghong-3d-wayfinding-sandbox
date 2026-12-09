@@ -14,29 +14,16 @@
 // 口径与 A13 的关系：塔楼在屋顶以上，不改变「四面墙闭合 / 屋顶全覆盖 / 1–5F 不可点」，
 // 也不改变单层视图（单层视图隐藏塔楼，见 planScene.setPlanLayout）。
 
+import { MASSING_SPEC } from './facadeSpec.js';
+
 // 裙房总高 = 8 层 × 4m；planScene 会把自己的 FLOOR_H 传进来，这里只做默认值。
-export const PODIUM_HEIGHT = 32;
+export const PODIUM_HEIGHT = MASSING_SPEC.podiumHeight;
 
 /**
  * 塔楼体量定义。u/v 相对裙房包围盒归一化；height 为塔顶相对地面的绝对标高（米）。
  * tone: 'glass' 蓝玻璃塔 | 'stone' 浅色石材（备用）
  */
-export const TOWERS = [
-  {
-    id: 'tower-a',
-    label: '主塔（蓝玻璃，示意）',
-    u0: 0.12, v0: 0.10, u1: 0.42, v1: 0.40,
-    height: 132,
-    tone: 'glass',
-  },
-  {
-    id: 'tower-b',
-    label: '次塔（蓝玻璃，示意）',
-    u0: 0.55, v0: 0.02, u1: 0.73, v1: 0.24,
-    height: 78,
-    tone: 'glass',
-  },
-];
+export const TOWERS = MASSING_SPEC.towers;
 
 /**
  * 把归一化体量换算成世界坐标矩形。
