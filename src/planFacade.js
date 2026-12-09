@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addBoxes } from './planMesh.js';
+import { PODIUM, TOWER_FACADE, bayCount } from './facadeSpec.js';
 
 function edgeBox(a, b, y, height, depth, offset, start = 0, end = 1, overhang = 0) {
   const dx = b[0] - a[0];
@@ -29,10 +30,10 @@ export function buildPodiumFacade(hull, levels, floorHeight) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < 1e-6) continue;
     bases.push(edgeBox(a, b, lowHeight / 2, lowHeight, 0.16, 0.09, 0, 1, 0.03));
-    const columns = Math.max(1, Math.round(length / 1.92));
-    const gap = Math.min(0.045 / length, 0.24 / columns);
+    const columns = bayCount(length, PODIUM.columnPitch);
+    const gap = Math.min(PODIUM.paneGapMin / length, PODIUM.paneGapMax / columns);
     for (let col = 0; col < columns; col++) {
-      for (let row = 0; row < Math.min(levels, 2) * 2; row++) {
+      for (let row = 0; row < Math.min(levels, PODIUM.lowLevels) * 2; row++) {
         const pitch = floorHeight / 2;
         panes.push(edgeBox(a, b, (row + 0.5) * pitch, pitch - 0.13, 0.08, 0.18,
           col / columns + gap, (col + 1) / columns - gap));
@@ -41,8 +42,8 @@ export function buildPodiumFacade(hull, levels, floorHeight) {
     for (let level = 1; level < levels; level++) {
       const lower = level < 2;
       const trim = lower ? ribs : ribbons;
-      const height = lower ? 0.2 : 0.44;
-      const depth = lower ? 0.22 : 0.43;
+      const height = lower ? PODIUM.spandrelLowH : PODIUM.spandrelUpperH;
+      const depth = lower ? PODIUM.spandrelLowD : PODIUM.spandrelUpperD;
       trim.push(edgeBox(a, b, level * floorHeight - height / 2, height, depth, 0.15, 0, 1, 0.09));
     }
     ribbons.push(edgeBox(a, b, levels * floorHeight - 0.12, 0.24, 0.27, 0.11, 0, 1, 0.06));
@@ -75,15 +76,15 @@ export function addTowerFacade(massing, towers, podiumHeight) {
       const b = outline[(side + 1) % outline.length];
       const width = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (!width) continue;
-      const columns = Math.max(1, Math.round(width / 1.62));
-      const rows = Math.max(1, Math.round(visibleHeight / 2.95));
+      const columns = bayCount(width, TOWER_FACADE.mullionPitch);
+      const rows = bayCount(visibleHeight, TOWER_FACADE.transomPitch);
       for (let col = 0; col < columns; col++) {
         mullions.push(edgeBox(a, b, podiumHeight + visibleHeight / 2, visibleHeight, 0.11, 0.048,
           col / columns, col / columns, col === 0 ? 0.22 : 0.075));
       }
       for (let row = 1; row < rows; row++) {
         transoms.push(edgeBox(a, b, podiumHeight + row / rows * visibleHeight,
-          row % 4 === 0 ? 0.18 : 0.09, 0.11, 0.071, 0, 1, 0.13));
+          row % TOWER_FACADE.majorTransomEvery === 0 ? 0.18 : 0.09, 0.11, 0.071, 0, 1, 0.13));
       }
     }
   }
