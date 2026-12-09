@@ -1,6 +1,16 @@
 {
-  "generatedAt": "2026-12-09T06:58:50.924Z",
-  "target": "http://127.0.0.1:4173/",
+  "generatedAt": "2026-12-09T12:17:12.755Z",
+  "target": "http://127.0.0.1:4174/",
+  "warmup": {
+    "webgl2": true,
+    "attempts": 1,
+    "detail": [
+      "ok:WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+    ],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "note": "headless SwiftShader 首次建 WebGL2 context 偶发失败；预热后运行期重新计数，异常不混入、也不掩盖"
+  },
   "summary": {
     "total": 47,
     "pass": 47,
@@ -13,7 +23,7 @@
       "id": "boot",
       "name": "页面启动",
       "pass": true,
-      "detail": "location=http://127.0.0.1:4173/"
+      "detail": "location=http://127.0.0.1:4174/"
     },
     {
       "id": "boot-no-error",
@@ -205,13 +215,13 @@
       "id": "flight-after-tour",
       "name": "导览后切飞行：保护拒绝或正常进入均合法",
       "pass": true,
-      "detail": "btn=退出自由飞行, 保护=false, 进入=true"
+      "detail": "btn=自由飞行, 保护=true, 进入=false"
     },
     {
       "id": "url-scnight_1",
       "name": "夜景",
       "pass": true,
-      "detail": "floor=all arch=true zh=0 cityWin=true showcase=1 crowns=0 camDist=166.9"
+      "detail": "floor=all arch=true zh=0 cityWin=true showcase=1 crowns=0 camDist=191.8"
     },
     {
       "id": "url-scinterior_1",

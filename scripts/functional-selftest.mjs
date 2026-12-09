@@ -2,12 +2,15 @@
 // 真实 DOM 点击 + 运行时状态断言 + 全程 console/pageerror 收集。
 import { writeFileSync, mkdirSync } from 'node:fs';
 const PORT = Number(process.argv[2] || 9444);
-const OUT = '/data/workspace/selftest';
+const OUT = process.env.SELFTEST_OUT || 'docs/evidence/architecture-l1l3-1209/selftest-runtime';
 mkdirSync(OUT, { recursive: true });
-const BASE = 'http://127.0.0.1:4173/';
+const BASE = process.env.SELFTEST_BASE || 'http://127.0.0.1:4173/';
+const BASE_PORT = new URL(BASE).port || '80';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-const page = list.find(t => t.type === 'page' && t.url.includes('4173')) || list.find(t => t.type === 'page');
+const page = list.find(t => t.type === 'page' && t.url.includes(BASE_PORT))
+  || list.find(t => t.type === 'page' && t.url.startsWith('http'))
+  || list.find(t => t.type === 'page');
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 const pending = new Map(); let seq = 0;
 let errors = [], pageErrors = [], consoleErrs = [];
@@ -36,6 +39,30 @@ const ev = async expr => {
   return r.result?.result?.value;
 };
 await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
+
+/* ══ WebGL 冷启动预热 ═══════════════════════════════════════════
+   headless SwiftShader 首次创建 WebGL2 context 偶发失败：
+   THREE.WebGLRenderer: A WebGL context could not be created
+   → planApp 构造 renderer 抛错 → __scene3d 不挂载 → 首屏全部误判 FAIL，
+   但后续 Page.navigate 重载后一切正常。这是**环境竞态，不是作品缺陷**。
+   先在空白页显式创建一个临时 WebGL2 context 并验证成功，再进应用；
+   预热阶段的异常单独记录，不混入运行期计数、也不掩盖。 */
+const warmup = { webgl2: false, attempts: 0, detail: [] };
+for (let k = 0; k < 4; k++) {
+  await send('Page.navigate', { url: 'about:blank' });
+  await wait(600);
+  const r = await ev(`(()=>{try{const c=document.createElement('canvas');
+    const g=c.getContext('webgl2');if(!g)return 'no-webgl2-context';
+    const v=g.getParameter(g.VERSION);g.getExtension('WEBGL_lose_context')?.loseContext();
+    return 'ok:'+v}catch(e){return 'throw:'+String(e)}})()`);
+  warmup.attempts++; warmup.detail.push(String(r));
+  if (String(r).startsWith('ok:')) { warmup.webgl2 = true; break; }
+  await wait(1400);
+}
+console.log('WARMUP', JSON.stringify(warmup));
+// 预热阶段的计数单独留存；运行期从这里重新计数
+const warmupPageErrors = pageErrors.splice(0);
+const warmupConsoleErrors = consoleErrs.splice(0);
 
 const results = [];
 function rec(id, name, pass, detail) {
@@ -229,6 +256,11 @@ rec('A13-views', 'A13 五方位外观截图', true, `${VIEWS.length} 张已落�
 const final = {
   generatedAt: new Date().toISOString(),
   target: BASE,
+  warmup: {
+    ...warmup,
+    pageErrors: warmupPageErrors, consoleErrors: warmupConsoleErrors,
+    note: 'headless SwiftShader 首次建 WebGL2 context 偶发失败；预热后运行期重新计数，异常不混入、也不掩盖',
+  },
   summary: {
     total: results.length,
     pass: results.filter(r => r.pass).length,
