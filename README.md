@@ -37,7 +37,7 @@ npm run preview    # 本地预览构建结果
 
 需要 Node.js 22.x 与支持 WebGL2 的现代浏览器。项目**无需数据库、无需环境变量、无需 API 密钥**——全部数据为静态 JSON，推演在浏览器内完成。详见 [运行说明](docs/RUNBOOK.md)。
 
-演示参数：`?dash=1` 直接展开看板、`?seed=<数字>` 换一组客流、`?debug=1` 打开帧率 HUD、`?crowd=0` 关闭可选找店演示；呈现层可用 `?scnight=1` 切夜景、`?sc0=1` 回退原始观感做 A/B、`?scinterior=1` / `?scinterior=all` 开启**默认关闭**的室内空间扩展、`?scxray=1` 揭顶取证、`?scfloor=f7` 直达楼层、`?scview=atrium` 拉近看中庭、`?scview=south` 看南侧次中庭扶梯、`?scview=shop` 正对真实铺位看精细化门脸（`&scshopfloor=f1` 等换层）、`?scview=inside` / `lookup` 看中庭内部；`?scshop0=1` 回退旧门脸做 A/B。完整开关表见 [演示片证据包](docs/evidence/demo-1207/)。
+演示参数：`?dash=1` 直接展开看板、`?seed=<数字>` 换一组客流、`?debug=1` 打开帧率 HUD、`?crowd=0` 关闭可选找店演示；呈现层可用 `?scnight=1` 切夜景、`?sc0=1` 回退原始观感做 A/B、`?scinterior=1` / `?scinterior=all` 开启**默认关闭**的室内空间扩展、`?scxray=1` 揭顶取证、`?scfloor=f7` 直达楼层、`?scview=atrium` 拉近看中庭、`?scview=south` 看南侧次中庭扶梯、`?scview=shop` 正对真实铺位看精细化门脸（`&scshopfloor=f1` 等换层）、`?scview=inside` / `lookup` 看中庭内部；`?scshop0=1` 回退旧门脸做 A/B；整体建模层可用 `?scarch0=1` 回退斜切塔冠 / 入口门廊 / 分层城市天际线、`?scframe0=1` 回退原总览取景机位。完整开关表见 [演示片证据包](docs/evidence/demo-1207/)。
 
 ---
 

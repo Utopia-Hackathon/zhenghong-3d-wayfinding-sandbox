@@ -1,5 +1,7 @@
 // 外观参数门禁：确保「现实」有依据、「工程」有边界，且不碰 A13 已判通过的几何。
-import { PODIUM, TOWER_FACADE, SHELL, MASSING_SPEC, bayCount, towerVisibleHeight, towerRect, EVIDENCE_LEVEL } from '../src/facadeSpec.js';
+import { PODIUM, TOWER_FACADE, SHELL, MASSING_SPEC, CROWN, FINS, ENTRANCE, CITY,
+         bayCount, towerVisibleHeight, towerRect, crownWedge, crownEdgeSegments,
+         cityBlock, EVIDENCE_LEVEL } from '../src/facadeSpec.js';
 import { TOWERS, PODIUM_HEIGHT, towerFootprints, massingTopY } from '../src/massing.js';
 import fs from 'node:fs';
 
@@ -54,6 +56,54 @@ if (fs.existsSync(card)) {
   ok(!/185\s*m\s*\/\s*180\s*m\s*双塔已采用/.test(c), '依据卡擅自宣称采用了未核实高度');
 }
 
+// ⑤ L1 斜切冠：楔形不得自交、不得越出塔楼轮廓加外挑、两塔斜向相反
+const B2 = { minX: -30, maxX: 30, minZ: -26, maxZ: 26, w: 60, d: 52 };
+const crownTops = [];
+MASSING_SPEC.towers.forEach((t, i) => {
+  const r = towerRect(t, B2);
+  const w = crownWedge(r, CROWN, i === 0 ? CROWN.mainSlant : CROWN.secondSlant);
+  const base = w.verts[0][1];
+  const tops = w.verts.slice(4).map((v) => v[1]);
+  ok(w.verts.length === 8 && w.faces.length === 12, `${t.id} 楔形顶点/面数不对`);
+  ok(w.verts.slice(0, 4).every((v) => v[1] === base), `${t.id} 冠底面不水平`);
+  ok(Math.min(...tops) > base, `${t.id} 斜切面穿到底面以下（自交）`);
+  ok(Math.max(...tops) - Math.min(...tops) >= 3, `${t.id} 斜切落差太小，形态读不出来`);
+  ok(crownEdgeSegments(r, CROWN, i === 0 ? 1 : -1).length === 4, `${t.id} 冠缘灯边数不对`);
+  // 不外挑过头：相对塔楼矩形最多 CROWN.overhang
+  for (const v of w.verts) {
+    ok(v[0] >= r.x0 - CROWN.overhang - 1e-6 && v[0] <= r.x1 + CROWN.overhang + 1e-6,
+       `${t.id} 楔形 x 越界`);
+    ok(v[2] >= r.z0 - CROWN.overhang - 1e-6 && v[2] <= r.z1 + CROWN.overhang + 1e-6,
+       `${t.id} 楔形 z 越界`);
+  }
+  crownTops.push(tops[0] - tops[1]);
+});
+ok(crownTops[0] * crownTops[1] < 0, '两塔斜切方向未相反（实拍是一正一反）');
+
+// ⑥ L1 细翼片：不能与宿主粗翼片共面、不能细到远处糊成噪点
+ok(FINS.height >= 0.06, '细翼片过细，远处会糊成噪点（shell.js 已记录该教训）');
+ok(FINS.offset < 0.15, '细翼片 offset 未内收，会与宿主 0.15 粗翼片共面');
+ok(FINS.height < PODIUM.spandrelUpperH, '细翼片不应比宿主粗翼片还厚');
+
+// ⑦ L3 城市：确定性、高度分层、不侵入场地主体
+let hMin = Infinity, hMax = -Infinity, rMin = Infinity, rMax = 0;
+const tiers = {};
+for (let i = 0; i < CITY.count; i++) {
+  const b = cityBlock(i);
+  ok(JSON.stringify(b) === JSON.stringify(cityBlock(i)), `cityBlock(${i}) 不确定`);
+  ok(b.h >= CITY.hMin && b.setbackH > 0 && b.setbackW > 0, `cityBlock(${i}) 形态越界`);
+  ok(b.setbackW <= Math.min(b.w, b.d), `cityBlock(${i}) 退台比楼还宽`);
+  hMin = Math.min(hMin, b.h); hMax = Math.max(hMax, b.h);
+  const r = Math.hypot(b.x, b.z); rMin = Math.min(rMin, r); rMax = Math.max(rMax, r);
+  tiers[b.tier] = (tiers[b.tier] || 0) + 1;
+}
+ok(rMin >= CITY.rMin - 1e-6, '城市楼群侵入场地主体（半径过小）');
+ok(rMax <= CITY.rMax + 1e-6, '城市楼群越过远景范围');
+ok(hMax - hMin >= 30, '城市天际线没有高度分层');
+ok(Object.keys(tiers).length >= 3, '城市方位分区未形成 cbd/mid/low 三级');
+ok(ENTRANCE.paving.dz0 > 0, '入口铺装未落在门外');
+console.log(`  L1/L3：楔形 2 座（落差 ${CROWN.drop}m、方向相反）/ 细翼片 ${FINS.height}m 内收 ${FINS.offset}m / 城市 ${CITY.count} 栋 高 ${hMin.toFixed(1)}~${hMax.toFixed(1)}m 分区 ${JSON.stringify(tiers)}`);
+
 if (problems.length) { console.error('FAIL'); problems.forEach((p) => console.error(' -', p)); process.exit(1); }
 console.log('[OK] 外观参数单一真源：4 处硬编码已收敛 / 数值零变化 / 纯函数与宿主同源 / 塔楼不越轮廓');
-console.log('边界：第 0 层为纯重构，不改任何渲染几何，A13 四项判据不受影响；塔楼 132/78m 仍标「体量示意」。');
+console.log('边界：L0 纯重构零回归；L1/L3 只叠加 allOnly 新几何，不改宿主墙体/屋顶/点位/导航；塔楼 132/78m 仍标「体量示意」，A13 口径不受影响。');

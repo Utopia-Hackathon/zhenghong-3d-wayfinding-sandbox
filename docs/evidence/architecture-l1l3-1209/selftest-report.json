@@ -1,0 +1,295 @@
+{
+  "generatedAt": "2026-12-09T06:58:50.924Z",
+  "target": "http://127.0.0.1:4173/",
+  "summary": {
+    "total": 47,
+    "pass": 47,
+    "fail": 0
+  },
+  "pageErrors": [],
+  "consoleErrors": [],
+  "results": [
+    {
+      "id": "boot",
+      "name": "页面启动",
+      "pass": true,
+      "detail": "location=http://127.0.0.1:4173/"
+    },
+    {
+      "id": "boot-no-error",
+      "name": "启动无未捕获异常",
+      "pass": true,
+      "detail": "pageerror=0"
+    },
+    {
+      "id": "L1-mounted",
+      "name": "L1 形态层已挂载",
+      "pass": true,
+      "detail": "ARCH mesh=14 counts={\"wedges\":2,\"edges\":8,\"fins\":136,\"canopy\":1,\"columns\":2,\"paving\":15,\"bodies\":62,\"windows\":497}"
+    },
+    {
+      "id": "A13-roof",
+      "name": "默认总览屋顶全覆盖",
+      "pass": true,
+      "detail": "roofVisible=true"
+    },
+    {
+      "id": "default-floor",
+      "name": "默认总览楼层=all",
+      "pass": true,
+      "detail": "floor=all"
+    },
+    {
+      "id": "A01-floor-f8",
+      "name": "切到 F8 单层",
+      "pass": true,
+      "detail": "floor=f8"
+    },
+    {
+      "id": "A01-arch-hidden",
+      "name": "单层 ARCH 自动隐藏（不跨层悬空）",
+      "pass": true,
+      "detail": "archVisible=false"
+    },
+    {
+      "id": "A01-floor-f7",
+      "name": "切到 F7 单层",
+      "pass": true,
+      "detail": "floor=f7"
+    },
+    {
+      "id": "A01-floor-all",
+      "name": "回到总览",
+      "pass": true,
+      "detail": "floor=all"
+    },
+    {
+      "id": "A01-arch-restored",
+      "name": "总览 ARCH 恢复显示",
+      "pass": true,
+      "detail": "archVisible=true"
+    },
+    {
+      "id": "A02-search",
+      "name": "搜索「火锅」有结果",
+      "pass": true,
+      "detail": "panel=找到 3 家：巴奴毛肚火锅、豆捞坊、犇小喜鲜活火锅自助"
+    },
+    {
+      "id": "A07-dashboard-open",
+      "name": "经营看板打开",
+      "pass": true,
+      "detail": "open=true"
+    },
+    {
+      "id": "A07-scenario",
+      "name": "加桌推演改变指标/对比区",
+      "pass": true,
+      "detail": "before=56.1% after=56.1% compare=启用前\n56.1%\n→\n启用后\n35.0%\n流失率 -21.1pp"
+    },
+    {
+      "id": "A12-advisor",
+      "name": "规则引擎建议卡片存在",
+      "pass": true,
+      "detail": "rule-tag present"
+    },
+    {
+      "id": "A08-first-person",
+      "name": "切换第一人称",
+      "pass": true,
+      "detail": "btn: 切换到第一人称 → 切换到总览"
+    },
+    {
+      "id": "A08-back-orbit",
+      "name": "切回总览视角",
+      "pass": true,
+      "detail": "btn=切换到第一人称"
+    },
+    {
+      "id": "A11-cutaway",
+      "name": "剖切外壳开关",
+      "pass": true,
+      "detail": "aria-pressed=true"
+    },
+    {
+      "id": "vis-high",
+      "name": "视觉增强共存（不双地面/双天空）",
+      "pass": true,
+      "detail": "visHigh=3 ground=1 sky=1"
+    },
+    {
+      "id": "crowd-panel",
+      "name": "找店匹配演示面板打开",
+      "pass": true,
+      "detail": "panel text present"
+    },
+    {
+      "id": "flight-mode",
+      "name": "自由飞行开关",
+      "pass": true,
+      "detail": "btn: 自由飞行 → 退出自由飞行, pressed=true"
+    },
+    {
+      "id": "flight-mode-off",
+      "name": "退出自由飞行",
+      "pass": true,
+      "detail": "btn=自由飞行"
+    },
+    {
+      "id": "tour-walk-preview-btn",
+      "name": "同层试走",
+      "pass": true,
+      "detail": "clicked, no throw"
+    },
+    {
+      "id": "tour-escalator-btn",
+      "name": "试乘飞天扶梯",
+      "pass": true,
+      "detail": "clicked, no throw"
+    },
+    {
+      "id": "tour-escalator-first-btn",
+      "name": "1F 扶梯试走",
+      "pass": true,
+      "detail": "clicked, no throw"
+    },
+    {
+      "id": "tour-escalator-adjacent-btn",
+      "name": "逐层扶梯试乘",
+      "pass": true,
+      "detail": "clicked, no throw"
+    },
+    {
+      "id": "tour-find-escalator-btn",
+      "name": "找本层扶梯",
+      "pass": true,
+      "detail": "clicked, no throw"
+    },
+    {
+      "id": "tour-recenter-btn",
+      "name": "回到中庭机位",
+      "pass": true,
+      "detail": "clicked, no throw"
+    },
+    {
+      "id": "tour-entrance-btn",
+      "name": "从 1F 大门出发",
+      "pass": true,
+      "detail": "clicked, no throw"
+    },
+    {
+      "id": "tour-manual-route-btn",
+      "name": "沿路线手动走",
+      "pass": true,
+      "detail": "clicked, no throw"
+    },
+    {
+      "id": "tour-find-lift-btn",
+      "name": "找本层直梯",
+      "pass": true,
+      "detail": "clicked, no throw"
+    },
+    {
+      "id": "tour-preview-route-btn",
+      "name": "楼层巡览（示意）",
+      "pass": true,
+      "detail": "clicked, no throw"
+    },
+    {
+      "id": "tour-no-error",
+      "name": "10 项导览按钮全程无异常",
+      "pass": true,
+      "detail": "pageerror 0 → 0"
+    },
+    {
+      "id": "flight-after-tour",
+      "name": "导览后切飞行：保护拒绝或正常进入均合法",
+      "pass": true,
+      "detail": "btn=退出自由飞行, 保护=false, 进入=true"
+    },
+    {
+      "id": "url-scnight_1",
+      "name": "夜景",
+      "pass": true,
+      "detail": "floor=all arch=true zh=0 cityWin=true showcase=1 crowns=0 camDist=166.9"
+    },
+    {
+      "id": "url-scinterior_1",
+      "name": "室内扩展层",
+      "pass": true,
+      "detail": "floor=all arch=true zh=1 cityWin=false showcase=1 crowns=0 camDist=58.4"
+    },
+    {
+      "id": "url-scinterior_all",
+      "name": "室内扩展层(含B1)",
+      "pass": true,
+      "detail": "floor=all arch=true zh=2 cityWin=false showcase=1 crowns=0 camDist=58.4"
+    },
+    {
+      "id": "url-scarch0_1",
+      "name": "L1 形态层回退",
+      "pass": true,
+      "detail": "floor=all arch=false zh=0 cityWin=null showcase=1 crowns=2 camDist=191.8"
+    },
+    {
+      "id": "url-scframe0_1",
+      "name": "原取景机位回退",
+      "pass": true,
+      "detail": "floor=all arch=true zh=0 cityWin=false showcase=1 crowns=0 camDist=168.2"
+    },
+    {
+      "id": "url-scshop0_1",
+      "name": "门脸精细化回退",
+      "pass": true,
+      "detail": "floor=all arch=true zh=0 cityWin=false showcase=1 crowns=0 camDist=191.8"
+    },
+    {
+      "id": "url-sc0_1",
+      "name": "呈现层整体回退",
+      "pass": true,
+      "detail": "floor=all arch=undefined zh=0 cityWin=null showcase=0 crowns=2 camDist=191.8"
+    },
+    {
+      "id": "url-scview_shop",
+      "name": "门脸取证机位",
+      "pass": true,
+      "detail": "floor=f8 arch=true zh=0 cityWin=false showcase=1 crowns=0 camDist=30.7"
+    },
+    {
+      "id": "url-vis_high",
+      "name": "视觉增强共存",
+      "pass": true,
+      "detail": "floor=all arch=true zh=0 cityWin=false showcase=1 crowns=0 camDist=191.8"
+    },
+    {
+      "id": "url-scinterior_1_scarch0_1",
+      "name": "室内层 + 形态回退共存",
+      "pass": true,
+      "detail": "floor=all arch=false zh=1 cityWin=null showcase=1 crowns=2 camDist=58.4"
+    },
+    {
+      "id": "url-scnight_1_scinterior_1",
+      "name": "夜景 + 室内层共存",
+      "pass": true,
+      "detail": "floor=all arch=true zh=1 cityWin=true showcase=1 crowns=0 camDist=58.4"
+    },
+    {
+      "id": "A13-views",
+      "name": "A13 五方位外观截图",
+      "pass": true,
+      "detail": "5 张已落盘"
+    },
+    {
+      "id": "console-clean",
+      "name": "全程 0 console error",
+      "pass": true,
+      "detail": "consoleErrors=0"
+    },
+    {
+      "id": "pageerror-clean",
+      "name": "全程 0 未捕获异常",
+      "pass": true,
+      "detail": "pageerror=0"
+    }
+  ]
+}

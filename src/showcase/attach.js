@@ -18,6 +18,7 @@ import {
   upgradeHost, restoreHost, buildShowcaseDetails, setDetailFloor,
 } from './details.js';
 import { applyRenderLayers, dedupeVisualUpgrade } from './renderLayers.js';
+import { buildArchitecture, restoreHidden } from './architecture.js';
 
 /** 渲染器属性：记录原值以便 detach 精确还原，不动渲染循环。 */
 export function applyRendererPreset(renderer, { shadows = false } = {}) {
@@ -109,6 +110,29 @@ export function attachShowcase({ scene, renderer, camera, model, plans, align, o
     });
   }
 
+  // ③' L1 形态现实化：斜切塔冠 / 裙房次级细横翼片 / 入口门廊 / 大板铺装。
+  //     作为 details root 的直接子组，setDetailFloor 会自动让它在单层视图隐藏，
+  //     不跨层悬空；?scarch0=1 不挂载并保留宿主原平顶冠，A/B 与紧急回退都可用。
+  let arch = null;
+  if (!q.has('scarch0')) {
+    arch = buildArchitecture(model, M);
+    // 原 SITE/CITY 是 46 栋纯随机方块；L3 用方位分区+退台的城市天际线替换它。
+    // 记录原显隐，detach 时精确恢复，避免与 dedupeVisualUpgrade 的 SITE/CITY 处理打架。
+    root.traverse((o) => {
+      if (o.name === 'SITE/CITY') {
+        arch.savedHidden.push({ o, visible: o.visible });
+        o.visible = false;
+      }
+    });
+    root.add(arch.root);
+  }
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.dataset.architecture = JSON.stringify({
+      enabled: !!arch, counts: arch?.counts || null,
+      savedHidden: arch?.savedHidden.length ?? 0,
+    });
+  }
+
   // ④ 与 ?vis=high 共存：按 visualUpgrade 标记精确摘除重复的天空 / 广场地面 /
   //    补光 / 楼层灯带，避免双地面 z-fighting、双天空球与灯光过曝。
   // ⑤ 统一渲染层级：不透明 0 / 玻璃 10 / 线 20 / 发光 30，透明材质不写深度。
@@ -147,6 +171,10 @@ export function attachShowcase({ scene, renderer, camera, model, plans, align, o
   function setMode(mode) {
     const night = mode === 'night';
     applyMode(M, mode);
+    // L3 城市亮窗：日间整组隐藏（避免远景一片浅色噪点），夜景才点亮。
+    if (arch) arch.root.traverse((o) => {
+      if (o.name === 'ARCH/CITY_WINDOWS') o.visible = night;
+    });
     for (const { o, i } of lights) o.intensity = night ? i * 0.24 : i;
     // visible=false 的光不进 WebGLRenderer 的 lights 收集，shader 不生成对应分支，
     // 日光下保持零开销；夜景才真正参与光照。
@@ -177,7 +205,8 @@ export function attachShowcase({ scene, renderer, camera, model, plans, align, o
   }
   setMode('day');
 
-  const stats = { ...shopInfo, ...counts, floors: model.floors.length };
+  const stats = { ...shopInfo, ...counts, floors: model.floors.length,
+                  architecture: arch?.counts || null };
 
   return {
     M, detailRoot: root, stats,
@@ -188,6 +217,7 @@ export function attachShowcase({ scene, renderer, camera, model, plans, align, o
     /** 完整回退到宿主原始呈现，用于 A/B、验收取证或紧急回滚 */
     detach() {
       restoreHost(savedMats);
+      if (arch) restoreHidden(arch.savedHidden);
       scene.remove(root);
       for (const { o, i } of lights) o.intensity = i;
       for (const p of nightPoints) scene.remove(p);
