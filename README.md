@@ -91,6 +91,8 @@ npm run preview    # 本地预览构建结果
 
 > 当前找店切片已实现；以上为后续增强方向。实现纪律：全程标注模拟数据、两种模式同种子可复现、规则引擎不冒充训练模型、性能不足时可用 `?crowd=0` 降级呈现。
 
+> **逐模块交付状态**（含找店切片、顾客动线、桌位利用率与后续工程层）以 [`docs/FEATURE_STATUS.md`](docs/FEATURE_STATUS.md) 为唯一真源；本页只写作品价值与用法，不维护进度表。
+
 ---
 
 ## 五、项目结构
@@ -114,6 +116,7 @@ docs/sources/official/  官方赛事文件与模板（8 份）
 | **功能演示片（2 分 24 秒，逐项演示真实功能）** | [在线播放 · 720p](docs/evidence/demo-1207/demo-720p.mp4) · [关键帧与说明](docs/evidence/demo-1207/) |
 | **三步上手演示（评委快速通道）** | [DEMO.md](docs/DEMO.md) |
 | 作品一句话、做了什么、怎么用 | [作品说明](docs/WORK_DESC.md) |
+| **功能交付状态（唯一真源）** | [FEATURE_STATUS.md](docs/FEATURE_STATUS.md) |
 | 痛点主体、发生环节、形成依据 | [痛点定义单](docs/PAIN_POINT.md) |
 | 主指标怎么算、边界条件 | [经营指标口径](docs/METRICS_DEF.md) |
 | 逐项验收状态与证据（唯一结果记录） | [验收清单](docs/ACCEPTANCE.md) |
@@ -125,7 +128,7 @@ docs/sources/official/  官方赛事文件与模板（8 份）
 | 来源原件、效力与校验值 | [来源清单](docs/SOURCES.md) |
 | AI 使用与真实性声明 | [AI 使用说明](docs/AI_USAGE.md) · [真实性声明](docs/AUTHENTICITY.md) |
 
-> 验收状态、决策号、待答题数等会变化的状态不在本页维护，以 `docs/ACCEPTANCE.md` 与 `docs/DECISIONS.md` 为准，避免出现两个进度。
+> 验收状态、决策号、待答题数等会变化的状态不在本页维护，以 `docs/ACCEPTANCE.md` 与 `docs/DECISIONS.md` 为准；功能是否交付以 `docs/FEATURE_STATUS.md` 为准，避免出现两个进度。
 
 ---
 

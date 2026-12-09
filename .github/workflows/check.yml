@@ -1,6 +1,6 @@
 name: check
 
-# 工程门禁：build / assets / data / engine / interior 五个 job。
+# 工程门禁：build / assets / data / engine / interior / contracts 六个 job。
 # 边界：只做校验，不做部署；CI 绿 ≠ 验收绿（见 docs/CONTRACTS.md §八）。
 on:
   push:
@@ -78,5 +78,18 @@ jobs:
         run: node scripts/check-interior-overlap.mjs
       - name: 次中庭示意扶梯（落在真实开洞内 / 不碰实体 / 避开真扶梯）
         run: node scripts/check-atrium-escalators.mjs
+
+  contracts:
+    name: contracts · 状态真源 / 指标字典 / 显隐契约 / 设计 Token
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 功能交付状态唯一真源（源码存在性 / 关键模块覆盖 / L0 零接线 / 文档零矛盾）
+        run: node scripts/check-feature-status.mjs
+      - name: L0 纯真源单测
+        run: node --test src/metricsDict.test.mjs src/visibilityContract.test.mjs src/design/tokens.test.mjs
       - name: 商业门脸精细化（业态分档 / 不钻实体 / 无虚构品牌）
         run: node scripts/check-shopfront-realism.mjs
