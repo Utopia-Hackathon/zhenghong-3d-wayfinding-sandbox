@@ -253,8 +253,13 @@ function frameAll() {
   const b = model.bounds;
   const span = Math.max(b.w, b.d);
   const top = b.towerTopY || b.topY; // 有塔楼时按塔顶取景，否则塔会被裁掉半截
-  const dist = Math.max(span, top * 0.9);
-  camera.position.set(dist * 0.95, top * 0.72, dist * 1.05);
+  // L1 取景补偿：原先 top*0.9 的机位下，塔顶（含斜切冠）刚好卡在 55° fov 的
+  // 上边缘、被裁掉一截，斜切形态完全看不见。整体外推 14% 后塔顶完整入画，
+  // 且楼体仍在画面中心。?scframe0=1 可回到原机位做 A/B 与验收对照。
+  // 只改总览机位，不动 frameFloor / 第一人称 / 导览 / A13 取证脚本的写死机位。
+  const lift = new URLSearchParams(location.search).has('scframe0') ? 1 : 1.14;
+  const dist = Math.max(span, top * 0.9) * lift;
+  camera.position.set(dist * 0.95, top * 0.72 * lift, dist * 1.05);
   orbit.target.set(0, top * 0.42, 0);
   orbit.update();
 }
